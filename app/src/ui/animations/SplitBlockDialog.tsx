@@ -162,9 +162,9 @@ export function SplitBlockDialog({ request, onClose }: SplitBlockDialogProps) {
                   marqueeBase.current = selection;
                   setHovered(null);
                 },
-                onChange: (keys, additive) => {
+                onChange: (keys, mode) => {
                   const indices = keys.map(Number).filter((g) => available.has(g));
-                  setSelection(marqueeSelection(marqueeBase.current, indices, additive));
+                  setSelection(marqueeSelection(marqueeBase.current, indices, mode));
                 },
               }}
               testIdPrefix="split-glyph"

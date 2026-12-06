@@ -52,7 +52,9 @@
       <p>Open the <span class="ui">Audio</span> tab of the Creator. Press
         <span class="ui">Import audio…</span> and choose one file or several, or drag audio files
         from your desktop onto the tab: while they are over it, the tab says
-        <span class="ui">Drop audio to import it</span>.</p>
+        <span class="ui">Drop audio to import it</span>. You can also drop them straight onto an
+        audio track of the timeline, which imports them and places them there
+        (<a href="#drop-on-track">Dropping files on a track</a>).</p>
       <figure>
         <img src="../media/sound/audio/creator-empty.dark.webp" data-themed
              alt="The Audio tab of the Creator with no recordings: a search field, the Import audio button and a line that says what to do."
@@ -67,7 +69,15 @@
         not contain an audio track.</em></p>
       <p>While a file is read, the tab says <em>Preparing audio-narration.mp3…</em> and then
         <em>Importing audio-narration.mp3 · 42%</em>, with a <span class="ui">Cancel</span> button.
-        Files that you give while one is being read wait for their turn.</p>
+        Files that you give while one is being read wait for their turn, in the order you gave
+        them, whether you gave them to the tab or to a track; <span class="ui">Cancel</span> stops
+        the file being read and drops the ones still waiting.</p>
+      <p>Drag the audio files themselves, from a folder. A folder dropped among them is skipped
+        with the notice <em>Recordings is a folder: drop the audio files themselves.</em> (with its
+        own name), and the other files still come in. A file dragged out of another app, or out of
+        a compressed folder, may reach the browser as no file at all: the notice
+        <em>No file to import</em> says so, and the file is to be dragged from a folder
+        instead.</p>
 
       <h3 id="recording-row">The recording’s row</h3>
       <figure>
@@ -117,6 +127,30 @@
       <p>The <span class="ui">Audio</span> button of the timeline’s toolbar adds an empty audio
         track at the bottom of the list, named in the same way. Audio tracks mix: sounds on different tracks play
         together, and clips on one track cannot overlap.</p>
+
+      <h3 id="drop-on-track">Dropping files on a track</h3>
+      <p>Audio files dragged from your desktop can go straight onto an audio track of the timeline.
+        While they are over the track, it is outlined, and a line marks the time under the pointer
+        with the words <span class="ui">Drop audio to place it here</span>. Let go, and each file is
+        imported as from the <span class="ui">Audio</span> tab, then placed whole on that track:
+        the first one from the time under the pointer (snapping plays no part), the next one where
+        the one before ends, in the order your system gives them.</p>
+      <ul>
+        <li>The Creator shows its <span class="ui">Audio</span> tab, where you follow the import
+          and find the new recordings. A folded Creator stays folded.</li>
+        <li>A file the project already has adds no second recording: the one it has is placed, and
+          no notice is shown.</li>
+        <li>A clip holds at most 60 minutes of a recording: a longer one gets its first 60
+          minutes. Place its other parts from its row, with <span class="ui">From (s)</span> and
+          <span class="ui">To (s)</span>.</li>
+        <li>A recording that does not fit there — the track has a clip at that time, it was locked
+          or deleted while the file was read, or the clip would end after 60 minutes of project
+          time — is still imported, without a clip, and the notice
+          <span class="ui">Audio does not fit here</span> says why. It is never shortened, and
+          never put on another track.</li>
+        <li>A locked audio track, a visual track and the rest of the timeline take no files.</li>
+        <li>Undo takes the clip away first, then the recording.</li>
+      </ul>
       <aside class="try">
         <ol>
           <li>Download the project of the card at the top of this page and open it
@@ -365,6 +399,7 @@
           <tr><th>What</th><th>How</th></tr>
         </thead>
         <tbody>
+          <tr><td>Import files and place them</td><td>Drag audio files from your desktop onto an audio track (<a href="#drop-on-track">Dropping files on a track</a>).</td></tr>
           <tr><td>Move a clip</td><td>Drag its name. Hold <kbd data-keys="Shift">Shift</kbd> during the drag to place it freely.</td></tr>
           <tr><td>Trim a clip</td><td>Drag a handle at its top corners.</td></tr>
           <tr><td>Split at the playhead</td><td><kbd>S</kbd></td></tr>

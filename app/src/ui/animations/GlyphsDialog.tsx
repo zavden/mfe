@@ -112,8 +112,8 @@ export function GlyphsDialog({ clipId, what, glyphs, onClose }: GlyphsDialogProp
                   marqueeBase.current = selection;
                   setHovered(null);
                 },
-                onChange: (keys, additive) =>
-                  setSelection(marqueeSelection(marqueeBase.current, keys.map(Number), additive)),
+                onChange: (keys, mode) =>
+                  setSelection(marqueeSelection(marqueeBase.current, keys.map(Number), mode)),
               }}
               testIdPrefix={`${noun}-glyph`}
               className="glyph-svg an-glyph-svg"

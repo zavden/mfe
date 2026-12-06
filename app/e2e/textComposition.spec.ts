@@ -13,7 +13,7 @@ import { toSnapshot } from '../src/engine/key';
 import { textArtifactRender } from '../src/engine/pango';
 import { textGeometry, textResponse } from '../src/test/textGeometry';
 import { forceFallbackFilePaths } from './creatorHelpers';
-import { getProject, openWithProject, type MfeWindow } from './helpers';
+import { getProject, moveUnpressed, openWithProject, type MfeWindow } from './helpers';
 
 /* Deterministic transport fixtures exercise the real editor/engine/store boundary. Actual
  * native contour fidelity belongs to the separate Pango native acceptance tests. */
@@ -187,6 +187,40 @@ test('composition drags use scene coordinates; source and selected placement app
   const undone = await getProject(page);
   expect(undone.formulas[0]!.source).toBe('AB');
   expect(undone.clips[0]).toMatchObject({ initial: { position: [0, 0] } });
+});
+
+test('a text stays where it was dragged when the click is let go while the pointer still moves', async ({
+  page,
+}) => {
+  await companion(page);
+  const p = createEmptyProject();
+  const formula = createTextFormula({ source: 'AB', name: 'title' });
+  const options = { intro: defaultIntro('none'), outro: defaultOutro('none') };
+  const clip = createClip(formula.id, p.tracks[0]!.id, 0, 8, options);
+  p.formulas = [formula];
+  p.clips = [clip];
+  await openWithProject(page, serializeProject(p));
+  await page.getByTestId(`clip-${clip.id}`).dblclick({ position: { x: 40, y: 29 } });
+  await ready(page);
+  await page.getByTestId('text-grid').uncheck();
+  await page.getByTestId('text-snap').uncheck();
+  const rect = (await page.getByTestId('text-stage-canvas').boundingBox())!;
+  const to = {
+    x: rect.x + rect.width / 2 + (rect.width * 2) / ((8 * p.meta.width) / p.meta.height),
+    y: rect.y + rect.height / 2 - rect.height / 8,
+  };
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  // A trackpad's release with the finger still moving: a move without buttons, the stage's
+  // capture lost before it, and the release last (`ui/pointer.ts`, `releasedByLoss`).
+  await moveUnpressed(page, to.x + 1, to.y);
+  await page.mouse.up();
+  expect(Number(await page.getByTestId('text-position-x').inputValue())).toBeCloseTo(2, 1);
+  expect(Number(await page.getByTestId('text-position-y').inputValue())).toBeCloseTo(1, 1);
+  // The pointer holds nothing more: it goes on over the stage, and the text stays.
+  await page.mouse.move(rect.x + 40, rect.y + 40, { steps: 3 });
+  expect(Number(await page.getByTestId('text-position-x').inputValue())).toBeCloseTo(2, 1);
 });
 
 test('source composition keeps IME Escape and Cancel leaves the project unchanged', async ({

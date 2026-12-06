@@ -3,7 +3,8 @@
  * swallows the click that follows it, so no background or item click handler sees it. Items are
  * the elements under the container with a `data-marquee` key; the marquee touches an item when
  * their boxes on screen intersect.
- * Ctrl/⌘ or Shift at the press makes the drag add to the selection. The caller keeps the
+ * The keys held at the press say what the drag does with what it touches, as for every rectangle
+ * (`regionMode.ts`): Shift adds it to the selection, Ctrl/⌘ inverts it. The caller keeps the
  * selection: it is told when a drag starts and, on every move, which keys the marquee touches. */
 import {
   useEffect,
@@ -14,6 +15,7 @@ import {
 } from 'react';
 import { onProjectLoaded } from '../store';
 import { isDrag, isMainClick, screenPoint, trackPointer } from './pointer';
+import { regionMode, type RegionMode } from './regionMode';
 
 /** The marquee, for drawing it: in the SVG's user units, or for an HTML container in CSS pixels
  * from its content's top-left corner (scrolling included: position the drawing absolutely in a
@@ -28,11 +30,11 @@ export interface MarqueeRect {
 interface MarqueeOptions {
   /** The element the drag happens on (the marquee stays inside it). */
   containerRef: RefObject<SVGSVGElement | HTMLElement | null>;
-  /** A drag became a marquee: remember the selection it may add to. */
+  /** A drag became a marquee: remember the selection it starts from. */
   onStart(cancel: () => void): void;
-  /** The keys the marquee touches now (in document order), and whether they add to the
-   * selection the drag started from. */
-  onChange(keys: string[], additive: boolean): void;
+  /** The keys the marquee touches now (in document order), and what they do to the selection
+   * the drag started from: replace it, add to it, or be inverted in it. */
+  onChange(keys: string[], mode: RegionMode): void;
   onEnd?(cancelled: boolean): void;
 }
 
@@ -83,7 +85,7 @@ export function useMarquee({ containerRef, onStart, onChange, onEnd }: MarqueeOp
     const pointerId = event.pointerId;
     const press = screenPoint(event);
     const start = { x: event.clientX, y: event.clientY };
-    const additive = event.ctrlKey || event.metaKey || event.shiftKey;
+    const mode = regionMode(event);
     let active = false;
     let cancel = () => {};
 
@@ -130,7 +132,7 @@ export function useMarquee({ containerRef, onStart, onChange, onEnd }: MarqueeOp
       const keys = [...container.querySelectorAll<Element>('[data-marquee]')]
         .filter((el) => touches(el.getBoundingClientRect(), box))
         .map((el) => el.getAttribute('data-marquee')!);
-      callbacks.current.onChange(keys, additive);
+      callbacks.current.onChange(keys, mode);
     };
     const end = (e: PointerEvent | null, cancelled: boolean) => {
       dispose.current = null;

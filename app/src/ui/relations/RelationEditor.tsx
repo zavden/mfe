@@ -575,7 +575,7 @@ function EditorBody({ project, resolved, start, existed, note, onClose }: Editor
               : 'The source is on top, the target below.'}{' '}
             Click a glyph of each formula to link them.{' '}
             {keysText(
-              'Shift-click, or drag a box over glyphs (Shift or Ctrl/⌘: add), to select several;',
+              'Shift-click, or drag a box over glyphs (Shift: add, Ctrl/⌘: toggle), to select several;',
             )}{' '}
             then press Link to make one pair of many.
             {taken && (

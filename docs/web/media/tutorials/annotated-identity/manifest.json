@@ -135,7 +135,7 @@
       "scale": 1.5,
       "item": "label-left",
       "theme": "dark",
-      "bytes": 60410
+      "bytes": 60790
     },
     "label-left.light.webp": {
       "kind": "shot",
@@ -144,7 +144,7 @@
       "scale": 1.5,
       "item": "label-left",
       "theme": "light",
-      "bytes": 64074
+      "bytes": 64394
     }
   }
 }

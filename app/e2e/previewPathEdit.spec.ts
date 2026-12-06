@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './test';
-import { canUndo, undo, type MfeWindow, type PairRefJson } from './helpers';
+import { canUndo, moveUnpressed, undo, type MfeWindow, type PairRefJson } from './helpers';
 import { blockLocator, morphJson, openBlockScene } from './blockHelpers';
 import { openRelationScene, plain, selectRelation } from './relationsHelpers';
 import { project, uiState } from './timelineHelpers';
@@ -140,6 +140,37 @@ test('a press on the curve adds an anchor and drags it, as one undo step', async
   expect(await nodes(page)).toHaveLength(3);
   // The curve bends while the glyph is still drawn by the morph at the playhead.
   expect((await uiState(page)).time).toBe(3);
+});
+
+test('an anchor stays where it was dragged when the click is let go while the pointer moves', async ({
+  page,
+}) => {
+  await open(page);
+  const [first, last] = await nodes(page);
+  const middle: [number, number] = [
+    (first!.at[0] + last!.at[0]) / 2,
+    (first!.at[1] + last!.at[1]) / 2,
+  ];
+  const from = await pageAt(page, middle);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y - 60, { steps: 8 });
+  const dragged = await storedPath(page);
+  expect(dragged!.nodes).toHaveLength(3);
+  // A trackpad's release with the finger still moving: a move without buttons, the canvas's
+  // capture lost before it, and the release last (`ui/pointer.ts`, `releasedByLoss`).
+  await moveUnpressed(page, from.x, from.y - 62);
+  expect(await storedPath(page)).toEqual(dragged);
+  await page.mouse.up();
+  expect(await storedPath(page)).toEqual(dragged);
+  expect(await nodes(page)).toHaveLength(3);
+  // The pointer holds nothing more: it goes on, and the anchor stays.
+  await page.mouse.move(from.x + 40, from.y + 40, { steps: 3 });
+  expect(await storedPath(page)).toEqual(dragged);
+  // One step, as any drag of the mode.
+  expect(await canUndo(page)).toBe(true);
+  await undo(page);
+  expect(await nodes(page)).toHaveLength(2);
 });
 
 test('an anchor becomes smooth with a double-click, a handle breaks the pair with Ctrl', async ({

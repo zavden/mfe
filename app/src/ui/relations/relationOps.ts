@@ -33,6 +33,7 @@ import {
   sourceRoles,
   type PairExtras,
 } from '../../model';
+import { regionMerge, type RegionMode } from '../regionMode';
 import { round6 } from '../time';
 import { regionInside, regionLabel, type TimeRegion } from '../timeline/region';
 
@@ -344,19 +345,20 @@ export interface SideSelection {
 
 /** The relation editor's glyph selection after a marquee that touches the source glyphs
  * `touched.from` and the target glyphs `touched.to`, starting from `base`: a side it touches
- * becomes those glyphs (with `additive`: gains them), a side it does not touch keeps its
- * selection, so one side can be picked after the other. A marquee that touches nothing clears
- * both, as a press on the background does, unless `additive`. */
+ * becomes those glyphs — or, by `mode`, gains them (Shift) or has them inverted (Ctrl/⌘:
+ * `../regionMode.ts`) —, a side it does not touch keeps its selection, so one side can be picked
+ * after the other. A marquee that touches nothing clears both, as a press on the background
+ * does, unless a key was held. */
 export function marqueeSides(
   base: SideSelection,
   touched: { from: readonly number[]; to: readonly number[] },
-  additive: boolean,
+  mode: RegionMode,
 ): SideSelection {
-  if (!additive && touched.from.length === 0 && touched.to.length === 0) {
+  if (mode === 'replace' && touched.from.length === 0 && touched.to.length === 0) {
     return { from: new Set(), to: new Set() };
   }
   const side = (mine: ReadonlySet<number>, hit: readonly number[]) =>
-    hit.length === 0 ? mine : new Set(additive ? [...mine, ...hit] : hit);
+    hit.length === 0 ? mine : new Set(regionMerge([...mine], hit, mode));
   return { from: side(base.from, touched.from), to: side(base.to, touched.to) };
 }
 

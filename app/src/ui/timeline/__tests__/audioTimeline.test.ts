@@ -4,7 +4,7 @@ import { createClip, createFormula, createTrack } from '../../../model';
 import { audioProject } from '../../../model/__tests__/audioFixtures';
 import { history, loadProject, useProjectStore, useUiStore } from '../../../store';
 import { pruneSelection } from '../../selection';
-import { duplicateAudioClips, placeAudio } from '../audioCommands';
+import { duplicateAudioClips, laneRefusal, placeAudio } from '../audioCommands';
 import { splitAtPlayhead } from '../splitActions';
 import { constrainMove, deleteTrack } from '../clipOps';
 import { moveItem, nudgedClip, tabStop } from '../keyboardNav';
@@ -103,6 +103,46 @@ describe('typed timeline integration', () => {
     expect(project.audioClips).toEqual([]);
     // The recording stays in the project: only its place on the timeline went.
     expect(project.audioAssets).toEqual([asset]);
+  });
+
+  it('tells why a dropped recording cannot start at a time of its lane, and when it can', () => {
+    const { project, track } = audioProject();
+    const visual = project.tracks.find((row) => row.kind === 'visual')!;
+    // The lane's clip is over [10, 20].
+    expect(laneRefusal(project, track.id, 0, 10)).toBeNull();
+    expect(laneRefusal(project, track.id, 20, 5)).toBeNull();
+    expect(laneRefusal(project, track.id, 3590, 10)).toBeNull();
+    expect(laneRefusal(project, track.id, 5, 6)).toBe(
+      'track “Narration” has no room for its 6.00 s at 5.00 s',
+    );
+    expect(laneRefusal(project, track.id, 15, 1)).toBe(
+      'track “Narration” has no room for its 1.00 s at 15.00 s',
+    );
+    expect(laneRefusal(project, track.id, 3590.5, 10)).toBe(
+      'from 3590.50 s its 10.00 s would end after 60 minutes of project time',
+    );
+    expect(laneRefusal(project, visual.id, 0, 1)).toBe('the track it was dropped on is gone');
+    expect(laneRefusal(project, 'nowhere', 0, 1)).toBe('the track it was dropped on is gone');
+    track.locked = true;
+    expect(laneRefusal(project, track.id, 0, 1)).toBe('track “Narration” is locked');
+    // What `placeAudio` refuses on that lane, and only that.
+    track.locked = false;
+    for (const [start, length] of [
+      [0, 10],
+      [5, 6],
+      [3590.5, 10],
+      [25, 30],
+    ] as const)
+      expect(laneRefusal(project, track.id, start, length) === null).toBe(
+        placeAudio(
+          structuredClone(project),
+          project.audioAssets[0]!.id,
+          start,
+          0,
+          length,
+          track.id,
+        ) !== null,
+      );
   });
 
   it('fits a 60-minute timeline without changing short scene zoom limits', () => {

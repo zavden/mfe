@@ -32,7 +32,7 @@ import {
   type PathSelection,
 } from './pathEdit';
 import { ghostGlyph, hitRoute, routeOfGlyph, sameRoute } from './pathRoutes';
-import { isMainClick } from '../pointer';
+import { isMainClick, releasedByLoss, type ScreenPoint } from '../pointer';
 
 export const PATH_REACH = 7;
 /** How far (CSS px) a press may travel and still be a click that chooses a route. */
@@ -260,17 +260,24 @@ export function usePathGestures(ctx: PathGestureContext) {
     return true;
   };
 
-  const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>): boolean => {
+  /** End what the pointer `pointer` holds on the canvas, at `at`: its button let go (`released`)
+   * or the pointer cancelled. Whether the mode took the event: a press or a drag of its own was
+   * running, of that pointer or of another. */
+  const endPointer = (
+    pointer: number,
+    at: ScreenPoint,
+    canvas: Element,
+    released: boolean,
+  ): boolean => {
     const held = press.current;
     if (held) {
-      if (event.pointerId !== held.pointerId) return true;
+      if (pointer !== held.pointerId) return true;
       press.current = null;
-      if (event.currentTarget.hasPointerCapture(event.pointerId))
-        event.currentTarget.releasePointerCapture(event.pointerId);
+      if (canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
       const still =
-        !held.moved && Math.hypot(event.clientX - held.x, event.clientY - held.y) <= CLICK_SLOP;
+        !held.moved && Math.hypot(at.clientX - held.x, at.clientY - held.y) <= CLICK_SLOP;
       // Locked (or hidden) since the press: the click chooses nothing.
-      if (event.type !== 'pointercancel' && still && choosable) {
+      if (released && still && choosable) {
         usePathEdit.getState().chooseRoute(held.route);
         setHoverRoute(null);
       }
@@ -278,17 +285,18 @@ export function usePathGestures(ctx: PathGestureContext) {
     }
     const current = drag.current;
     if (!current) return false;
-    if (event.pointerId !== current.pointerId) return true;
+    if (pointer !== current.pointerId) return true;
     drag.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId))
-      event.currentTarget.releasePointerCapture(event.pointerId);
+    if (canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
     if (!current.cancelled) {
-      if (event.type === 'pointercancel' || !validDrag(current)) cancelDrag(current);
+      if (!released || !validDrag(current)) cancelDrag(current);
       else if (current.owner) finishPathGesture(current.owner);
     }
     setDragging(false);
     return true;
   };
+  const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>): boolean =>
+    endPointer(event.pointerId, event, event.currentTarget, event.type !== 'pointercancel');
 
   const onDoubleClick = (event: ReactMouseEvent<HTMLCanvasElement>): boolean => {
     if (!active || !frame || !target) return false;
@@ -300,9 +308,9 @@ export function usePathGestures(ctx: PathGestureContext) {
     return true;
   };
 
-  const latest = useRef({ frame, target, unit });
+  const latest = useRef({ frame, target, unit, endPointer });
   useEffect(() => {
-    latest.current = { frame, target, unit };
+    latest.current = { frame, target, unit, endPointer };
   });
   useEffect(() => {
     const dispose = () => {
@@ -313,6 +321,13 @@ export function usePathGestures(ctx: PathGestureContext) {
     };
     const canvas = initialCanvasRef.current.current;
     const lost = (event: PointerEvent) => {
+      // A click let go while the pointer still moves comes as a capture lost with no button held
+      // (`releasedByLoss`), before its `pointerup`: the press or the drag ends here as on a
+      // release. With the button held the pointer was taken away, and they are given up.
+      if (canvas && releasedByLoss(event)) {
+        latest.current.endPointer(event.pointerId, event, canvas, true);
+        return;
+      }
       if (event.pointerId === drag.current?.pointerId) dispose();
       if (event.pointerId === press.current?.pointerId) press.current = null;
     };

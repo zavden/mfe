@@ -47,7 +47,7 @@
       "scale": 2,
       "item": "edit-together",
       "theme": "dark",
-      "bytes": 61186
+      "bytes": 62128
     },
     "edit-together.light.webp": {
       "kind": "shot",
@@ -56,7 +56,7 @@
       "scale": 2,
       "item": "edit-together",
       "theme": "light",
-      "bytes": 66136
+      "bytes": 67130
     },
     "group-menu.dark.webp": {
       "kind": "shot",

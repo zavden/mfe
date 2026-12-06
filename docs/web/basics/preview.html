@@ -74,10 +74,12 @@
           a clip to the selection, or takes it out when it is already there. Such a click only
           changes the selection: nothing is dragged.</li>
         <li>A drag that starts on empty space draws a rectangle. It selects every clip whose
-          formula it touches, as it grows. With <kbd data-keys="Mod">Ctrl</kbd> or
-          <kbd data-keys="Shift">Shift</kbd> held when you press, it adds to the selection;
+          formula it touches, as it grows. With <kbd data-keys="Shift">Shift</kbd> held when you press, it
+          adds them to the selection; with <kbd data-keys="Mod">Ctrl</kbd> held it toggles them: a selected
+          clip leaves the selection, and the others join it.
           <kbd data-keys="Escape">Esc</kbd> brings the selection from before back.</li>
-        <li>A plain click on empty space clears the selection.</li>
+        <li>A plain click on empty space clears the selection; with <kbd data-keys="Mod">Ctrl</kbd> or
+          <kbd data-keys="Shift">Shift</kbd> held it changes nothing.</li>
         <li><kbd data-keys="Mod+A">Ctrl+A</kbd> selects every clip that is on screen at the
           playhead.</li>
         <li>With several clips selected, a plain click on one of them narrows the selection to it.</li>
@@ -419,7 +421,7 @@
         </thead>
         <tbody>
           <tr><td>Click; <kbd data-keys="Mod">Ctrl</kbd> or <kbd data-keys="Shift">Shift</kbd>+click</td><td>Select; add to the selection or take out</td></tr>
-          <tr><td>Drag on empty space</td><td>Rectangle that selects the clips it touches (<kbd data-keys="Escape">Esc</kbd> cancels)</td></tr>
+          <tr><td>Drag on empty space</td><td>Rectangle that selects the clips it touches; <kbd data-keys="Shift">Shift</kbd> adds them, <kbd data-keys="Mod">Ctrl</kbd> toggles them (<kbd data-keys="Escape">Esc</kbd> cancels)</td></tr>
           <tr><td><kbd data-keys="Mod+A">Ctrl+A</kbd></td><td>Select every clip on screen at the playhead</td></tr>
           <tr><td>Drag; then <kbd data-keys="Alt">Alt</kbd></td><td>Move; hold to one axis</td></tr>
           <tr><td>Drag; then <kbd data-keys="Mod">Ctrl</kbd></td><td>Move without snapping</td></tr>

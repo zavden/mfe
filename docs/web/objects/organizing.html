@@ -97,14 +97,15 @@
         <video class="mfe-clip" data-themed src="../media/objects/organizing/region-select.dark.webm"
                poster="../media/objects/organizing/region-select.dark.webp" width="824" height="458"
                muted loop playsinline preload="none"></video>
-        <figcaption>A rectangle dragged from the empty space between the cards selects the ones it touches; a second one, with <kbd data-keys="Mod">Ctrl</kbd> held, takes a card out.</figcaption>
+        <figcaption>A rectangle dragged from the empty space between the cards selects the ones it touches; a second one, with <kbd data-keys="Mod">Ctrl</kbd> held, takes a selected card out.</figcaption>
       </figure>
       <p>Drag from the empty space of the results (the gaps between the cards, or the margin around them) and a
       rectangle selects every card it touches:</p>
       <ul>
         <li>with <strong>no key</strong>, the cards become the selection;</li>
         <li>with <kbd>Shift</kbd>, they are <strong>added</strong> to it;</li>
-        <li>with <kbd data-keys="Mod">Ctrl</kbd>, they are <strong>taken out</strong> of it.</li>
+        <li>with <kbd data-keys="Mod">Ctrl</kbd>, they are <strong>inverted</strong>: a card that was selected is taken out of it, and
+          one that was not is added, as <kbd data-keys="Mod">Ctrl</kbd>+click does to one card.</li>
       </ul>
       <p>The list may scroll under a held rectangle, with the wheel, and the rectangle stays on the cards it was
       drawn over. <kbd>Esc</kbd> gives the selection back as it was. A press on a card is still the card's: its click,
@@ -154,8 +155,8 @@
       <p>The list takes the rectangle of the <a href="#region">search</a> too, in the list view and in the block
       view alike. Drag from its empty space (its margins, the gaps between the cards, the room under the last one)
       and every card it touches is selected, with the same keys: none to replace the selection,
-      <kbd>Shift</kbd> to add, <kbd data-keys="Mod">Ctrl</kbd> to take out. <kbd>Esc</kbd> gives the selection
-      back, and the rectangle stays on its cards while the list scrolls.</p>
+      <kbd>Shift</kbd> to add, <kbd data-keys="Mod">Ctrl</kbd> to invert what it touches. <kbd>Esc</kbd> gives the
+      selection back, and the rectangle stays on its cards while the list scrolls.</p>
       <p>In the list view the cards fill the width, so there is little empty space: hold <kbd data-keys="Alt">Alt</kbd>
       and the rectangle may start on a card too. That card is then not dragged onto the timeline, and a click with
       <kbd data-keys="Alt">Alt</kbd> that does not move is still a click. A group's row is not selected by a
@@ -237,7 +238,7 @@
       <ul>
         <li>Select glyphs as in the formula editor: click, <kbd>Shift</kbd>+click for a range,
         <kbd data-keys="Mod">Ctrl</kbd>+click to toggle, or drag a box over the glyphs of every formula it touches
-        (<kbd data-keys="Mod">Ctrl</kbd> adds). The bar says how many are selected, in how many formulas.</li>
+        (<kbd>Shift</kbd> adds, <kbd data-keys="Mod">Ctrl</kbd> toggles). The bar says how many are selected, in how many formulas.</li>
         <li>Choose a colour for all of them, or <span class="ui">Clear colour</span>, or <span class="ui">Hide at the start</span> and
         <span class="ui">Show at the start</span>. Each action is one undo step, and <kbd data-keys="Mod+Z">Ctrl+Z</kbd> works while the dialog
         is open.</li>

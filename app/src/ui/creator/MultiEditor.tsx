@@ -107,7 +107,7 @@ export function MultiEditor({ ids, onClose }: MultiEditorProps) {
       marqueeBase.current = selection;
       setHovered(null);
     },
-    onChange: (keys, additive) => {
+    onChange: (keys, mode) => {
       // Keys are `<formula id>:<glyph>`.
       const touched = new Map<FormulaId, number[]>();
       for (const key of keys) {
@@ -115,7 +115,7 @@ export function MultiEditor({ ids, onClose }: MultiEditorProps) {
         const id = key.slice(0, at);
         touched.set(id, [...(touched.get(id) ?? []), Number(key.slice(at + 1))]);
       }
-      setSelection(marqueeMulti(marqueeBase.current, touched, additive));
+      setSelection(marqueeMulti(marqueeBase.current, touched, mode));
     },
   });
 
@@ -160,7 +160,7 @@ export function MultiEditor({ ids, onClose }: MultiEditorProps) {
   const summary =
     glyphCount === 0
       ? keysText(
-          'Click glyphs in any formula, or drag a box over them (Shift: range, Ctrl/⌘: toggle or add)',
+          'Click glyphs in any formula, or drag a box over them (Shift: range, or adds a box; Ctrl/⌘: toggle)',
         )
       : `${plural(glyphCount, 'glyph')} in ${plural(targets.length, 'formula')}`;
 

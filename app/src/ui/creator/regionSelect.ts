@@ -2,13 +2,15 @@
  * selects the cards it touches — the results of the search of formulas (D155), and the rows and
  * blocks of the Creator's own list (D172). A card keeps its own click and its drag onto the
  * timeline; in the Creator's list, where the rows fill the width, Alt held lets the rectangle
- * start on a row or a block too (`startsRegion`). With no key the selection becomes what it
- * touches, the selected formulas the list does not show included (they leave it, as on a plain
- * click on a card); Shift adds what it touches; Ctrl/⌘ takes it out (both: adds, as
- * Ctrl/⌘+Shift+click adds a range). The rectangle lives in the coordinates of the list's content,
- * so that it stays on the cards it was drawn over while the list scrolls under a held drag. Pure:
- * points and boxes in CSS px, no DOM; `useRegionSelect.ts` is the gesture. */
+ * start on a row or a block too (`startsRegion`). The keys are those of every rectangle
+ * (`../regionMode.ts`): with no key the selection becomes what it touches, the selected formulas
+ * the list does not show included (they leave it, as on a plain click on a card); Shift adds what
+ * it touches; Ctrl/⌘ inverts it — a card that was not selected joins the selection, one that was
+ * leaves it —; both add. The rectangle lives in the coordinates of the list's content, so that it
+ * stays on the cards it was drawn over while the list scrolls under a held drag. Pure: points and
+ * boxes in CSS px, no DOM; `useRegionSelect.ts` is the gesture. */
 import type { FormulaId } from '../../model';
+import { regionMerge, type RegionMode } from '../regionMode';
 
 export interface Point {
   x: number;
@@ -22,8 +24,6 @@ export interface Box {
   right: number;
   bottom: number;
 }
-
-export type RegionMode = 'replace' | 'add' | 'remove';
 
 /** Where a press landed, for `startsRegion`: on an item of the list (a card, or another row it
  * holds, as a group's), in a text field (a name being renamed), with Alt held. */
@@ -39,12 +39,6 @@ export interface RegionPress {
 export function startsRegion(press: RegionPress, altOnItems: boolean): boolean {
   if (press.inField) return false;
   return !press.onItem || (altOnItems && press.alt);
-}
-
-/** What a region does by the keys held when it is pressed (Alt changes nothing of it). */
-export function regionMode(keys: { shift: boolean; ctrl: boolean }): RegionMode {
-  if (keys.shift) return 'add';
-  return keys.ctrl ? 'remove' : 'replace';
 }
 
 /** The rectangle between the press point and the pointer, normalised. */
@@ -83,8 +77,8 @@ export interface RegionCard {
 }
 
 /** The formulas selected while a region `box` runs, from those selected when it was pressed
- * (`initial`), by `mode`: the cards it touches alone, added, or taken out — in the order of
- * `initial`, then of `cards`. */
+ * (`initial`), by `mode`: the cards it touches alone, added, or inverted — in the order of
+ * `initial`, then of `cards` (`regionMerge`). */
 export function regionSelection(
   initial: readonly FormulaId[],
   cards: readonly RegionCard[],
@@ -92,10 +86,7 @@ export function regionSelection(
   mode: RegionMode,
 ): FormulaId[] {
   const touched = cards.filter((card) => touches(card.box, box)).map((card) => card.id);
-  if (mode === 'replace') return touched;
-  if (mode === 'add') return [...new Set([...initial, ...touched])];
-  const out = new Set(touched);
-  return initial.filter((id) => !out.has(id));
+  return regionMerge(initial, touched, mode);
 }
 
 /** Where the content of a scrolling element is on the screen: its client box (inside the border,

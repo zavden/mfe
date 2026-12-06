@@ -181,7 +181,12 @@ export function pickByRect(
   const parts: PickPart[] = additive ? [...before] : [];
   for (const { clipId, glyphs } of touched) {
     const own = before.find((part) => part.clipId === clipId);
-    const selection = marqueeSelection(own?.selection ?? NO_SELECTION, glyphs, additive);
+    // This rectangle is apart from the others (`regionMode.ts`): Alt already adds, Shift says so.
+    const selection = marqueeSelection(
+      own?.selection ?? NO_SELECTION,
+      glyphs,
+      additive ? 'add' : 'replace',
+    );
     const at = parts.findIndex((part) => part.clipId === clipId);
     // A part the drag started from keeps what it owns (its revision), whatever it picks now.
     const next = { ...own, clipId, selection };

@@ -121,20 +121,20 @@
     "preferences-menu.dark.webp": {
       "kind": "shot",
       "width": 271,
-      "height": 365,
+      "height": 337,
       "scale": 2,
       "item": "preferences-menu",
       "theme": "dark",
-      "bytes": 20676
+      "bytes": 18660
     },
     "preferences-menu.light.webp": {
       "kind": "shot",
       "width": 271,
-      "height": 365,
+      "height": 337,
       "scale": 2,
       "item": "preferences-menu",
       "theme": "light",
-      "bytes": 22070
+      "bytes": 19922
     },
     "roles-popup.dark.webp": {
       "kind": "shot",

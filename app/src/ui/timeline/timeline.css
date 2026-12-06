@@ -1134,6 +1134,76 @@
   pointer-events: none;
 }
 
+/* Files from the desktop over an audio lane (TrackLane.tsx): the lane takes the dashed accent edge
+ * and the tint of a formula's ghost, over its clips, and a line in the accent marks the time the
+ * first recording would start at, with the words beside it in the pill of a drop area
+ * (fileDrop.css), smaller. Nothing of it takes the pointer: the drag stays on the lane. */
+.tl-file-drop {
+  position: absolute;
+  inset: 2px;
+  z-index: 3;
+  border: 2px dashed var(--accent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.tl-file-drop-start {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  z-index: 3;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent-bright);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent-bright) 60%, transparent);
+  pointer-events: none;
+}
+
+.tl-file-drop-start > span {
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  padding: 3px 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--selection-gradient);
+  box-shadow:
+    inset 0 1px 0 var(--edge-light),
+    var(--selection-glow);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  translate: 0 -50%;
+}
+
+/* Drawn vertical, the words stand upright under the line, across the middle of the column: turned
+ * back a quarter about their top left corner, once moved back by half their width (the three ways
+ * of the names, below). */
+.tl.is-vertical .tl-file-drop-start > span {
+  transform: rotate(-90deg) translateX(-50%);
+  transform-origin: 0 0;
+  translate: none;
+}
+
+@media (forced-colors: active) {
+  .tl-file-drop {
+    border-color: Highlight;
+    background: transparent;
+  }
+
+  .tl-file-drop-start {
+    background: Highlight;
+  }
+
+  .tl-file-drop-start > span {
+    border-color: Highlight;
+    background: Canvas;
+    color: CanvasText;
+  }
+}
+
 /* The selection rectangle over the lanes (useTimelineGestures.startMarquee): over the clips and
  * the link ports, under the track headers. */
 .tl-marquee {

@@ -1,8 +1,9 @@
 /* The glyph selection of the multi-formula editor: per formula a glyph selection (with its own
  * Shift anchor). A plain click selects one glyph of one formula; Ctrl/⌘+click toggles and Shift+
  * click extends within that formula, keeping the others; a marquee selects what it touches (with
- * Ctrl/⌘ or Shift: adds it), in any formula. Pure, so it can be tested without a DOM. */
+ * Shift it adds it, with Ctrl/⌘ it inverts it), in any formula. Pure: tested without a DOM. */
 import type { FormulaId } from '../../model';
+import type { RegionMode } from '../regionMode';
 import type { FormulaGlyphs } from './formulaActions';
 import {
   clampSelection,
@@ -36,15 +37,16 @@ export function clickMulti(
   return prune(next);
 }
 
-/** A marquee touching `touched` (glyphs per formula), from the selection the drag started at. */
+/** A marquee touching `touched` (glyphs per formula), from the selection the drag started at,
+ * by `mode`: those glyphs alone, added, or inverted (`../regionMode.ts`). */
 export function marqueeMulti(
   base: MultiSelection,
   touched: ReadonlyMap<FormulaId, readonly number[]>,
-  additive: boolean,
+  mode: RegionMode,
 ): MultiSelection {
-  const next = new Map(additive ? base : []);
+  const next = new Map(mode === 'replace' ? [] : base);
   for (const [id, glyphs] of touched) {
-    next.set(id, marqueeSelection(base.get(id) ?? NO_SELECTION, glyphs, additive));
+    next.set(id, marqueeSelection(base.get(id) ?? NO_SELECTION, glyphs, mode));
   }
   return prune(next);
 }

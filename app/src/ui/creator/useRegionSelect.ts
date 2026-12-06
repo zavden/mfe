@@ -20,12 +20,12 @@ import { onProjectLoaded, useUiStore, type Selection } from '../../store';
 import { onScrollbar } from '../background';
 import { isDrag, isMainClick, screenPoint, trackPointer } from '../pointer';
 import { formulaSelection, selectedFormulaIds } from '../selection';
+import { regionMode } from '../regionMode';
 import { swallowNextClick } from '../useMarquee';
 import {
   contentBox,
   contentPoint,
   regionBox,
-  regionMode,
   regionSelection,
   startsRegion,
   type Box,
@@ -118,7 +118,7 @@ export function useRegionSelect(
     stop.current?.(true);
     release.current?.();
     const { pointerId } = event;
-    const mode = regionMode({ shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey });
+    const mode = regionMode(event);
     const before: Selection = useUiStore.getState().selection;
     const initial = selectedFormulaIds(before);
     const origin = screenPoint(event);

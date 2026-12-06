@@ -32,9 +32,23 @@ describe('glyph selection across formulas', () => {
       ['b', [1, 2]],
       ['c', [0]],
     ]);
-    expect(view(marqueeMulti(base, touched, false))).toEqual({ b: [1, 2], c: [0] });
-    expect(view(marqueeMulti(base, touched, true))).toEqual({ a: [0], b: [1, 2], c: [0] });
-    expect(view(marqueeMulti(base, new Map(), false))).toEqual({});
+    expect(view(marqueeMulti(base, touched, 'replace'))).toEqual({ b: [1, 2], c: [0] });
+    expect(view(marqueeMulti(base, touched, 'add'))).toEqual({ a: [0], b: [1, 2], c: [0] });
+    expect(view(marqueeMulti(base, new Map(), 'replace'))).toEqual({});
+  });
+
+  it('a marquee with Ctrl/⌘ inverts what it touches in each formula, and keeps the rest', () => {
+    const base = marqueeMulti(clickMulti(NO_MULTI, 'a', 0, plain), new Map([['b', [1, 2]]]), 'add');
+    expect(view(base)).toEqual({ a: [0], b: [1, 2] });
+    const touched = new Map([
+      ['b', [2, 3]],
+      ['c', [0]],
+    ]);
+    // In b, 2 was selected and leaves, 3 joins; c comes in; a, not touched, stays.
+    expect(view(marqueeMulti(base, touched, 'toggle'))).toEqual({ a: [0], b: [1, 3], c: [0] });
+    // A formula left with no glyph selected is dropped from the selection.
+    expect(view(marqueeMulti(base, new Map([['a', [0]]]), 'toggle'))).toEqual({ b: [1, 2] });
+    expect(view(marqueeMulti(base, new Map(), 'toggle'))).toEqual({ a: [0], b: [1, 2] });
   });
 
   it('selects all, clamps to the formulas there are, and lists the targets in order', () => {

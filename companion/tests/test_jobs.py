@@ -1288,6 +1288,16 @@ class ManimBase(test_http.ServerCase):
         self.assertEqual(status["state"], "done", status)
         return status
 
+    def assert_ended(self, proc):
+        """The process of a render that its own thread gave up on (the time limit, the disk) has
+        ended. That thread says the job failed and then ends the process: a status read between
+        the two finds the process still running (for 0.5 to 1.6 ms, measured on Windows), so it is
+        waited for a moment."""
+        try:
+            proc.wait(5)
+        except subprocess.TimeoutExpired:
+            self.fail("the render's process was not ended")
+
 
 SCENES = {
     "ce": "from manim import *\nclass Demo(Scene):\n    def construct(self):\n"
@@ -1442,7 +1452,7 @@ class ManimRender(ManimBase):
         self.assertEqual(status["state"], "failed")
         self.assertIn("did not finish within 4 s", status["error"]["message"])
         self.assertLess(time.monotonic() - started, 30)
-        self.assertIsNotNone(self.companion.jobs.get("manim", job_id).proc.poll())
+        self.assert_ended(self.companion.jobs.get("manim", job_id).proc)
 
     @_venv_case("ce")
     def test_a_render_is_stopped_when_the_disk_gets_nearly_full(self):
@@ -1458,7 +1468,7 @@ class ManimRender(ManimBase):
         self.assertEqual(status["state"], "failed", status)
         self.assertIn("is nearly full: less than 1 GiB is free", status["error"]["message"])
         self.assertLess(time.monotonic() - started, 30)
-        self.assertIsNotNone(proc.poll())
+        self.assert_ended(proc)
         self.assertEqual(refused, 507, data)
         self.assertIn("is nearly full", data["error"]["message"])
 

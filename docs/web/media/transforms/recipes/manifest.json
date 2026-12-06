@@ -9,7 +9,7 @@
       "scale": 1.5,
       "item": "editor-combine",
       "theme": "dark",
-      "bytes": 72900
+      "bytes": 73158
     },
     "editor-combine.light.webp": {
       "kind": "shot",
@@ -18,7 +18,7 @@
       "scale": 1.5,
       "item": "editor-combine",
       "theme": "light",
-      "bytes": 76022
+      "bytes": 76390
     },
     "editor-simplify.dark.webp": {
       "kind": "shot",
@@ -27,7 +27,7 @@
       "scale": 1.5,
       "item": "editor-simplify",
       "theme": "dark",
-      "bytes": 56966
+      "bytes": 57330
     },
     "editor-simplify.light.webp": {
       "kind": "shot",
@@ -36,7 +36,7 @@
       "scale": 1.5,
       "item": "editor-simplify",
       "theme": "light",
-      "bytes": 60474
+      "bytes": 61240
     }
   }
 }

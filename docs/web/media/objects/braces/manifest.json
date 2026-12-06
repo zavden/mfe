@@ -27,7 +27,7 @@
       "scale": 1.5,
       "item": "add-label",
       "theme": "dark",
-      "bytes": 53098
+      "bytes": 53418
     },
     "add-label.light.webp": {
       "kind": "shot",
@@ -36,7 +36,7 @@
       "scale": 1.5,
       "item": "add-label",
       "theme": "light",
-      "bytes": 56564
+      "bytes": 56936
     },
     "brace-menu.dark.webp": {
       "kind": "shot",

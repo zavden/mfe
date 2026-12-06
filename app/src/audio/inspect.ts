@@ -48,9 +48,12 @@ export async function inspectAudio(
   signal?.addEventListener('abort', abort, { once: true });
   try {
     const track = await requireAudioTrack(input);
-    const [end, first, sampleRate, channels, codec] = await Promise.all([
-      track.computeDuration(),
-      track.getFirstTimestamp(),
+    // The two calls that read packets go one after the other. Asked at once, the FLAC reader of
+    // mediabunny 1.65 reads its first frame twice (its first packet is fetched outside the lock
+    // the others take), loses its place in the file and ends the recording after two frames.
+    const first = await track.getFirstTimestamp();
+    const end = await track.computeDuration();
+    const [sampleRate, channels, codec] = await Promise.all([
       track.getSampleRate(),
       track.getNumberOfChannels(),
       track.getCodec(),

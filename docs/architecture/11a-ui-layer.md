@@ -155,8 +155,9 @@ shape's Transform): the mode takes the clicks of the Preview, which the dialog c
 `animations/transformEdit.ts`, `preview/gesture.ts` (what a drag of the
 formula or of a handle edits — the part under edit, else the keyframe at the playhead — and how its
 result is written to the clip; a group transform lists every member that can be edited),
-`preview/marquee.ts` (the selection rectangle: its box, the clips whose box it touches, and how it
-merges with the selection from before), `preview/groupTransform.ts` (several clips scaled or turned
+`preview/marquee.ts` (the selection rectangle: its box and the clips whose box it touches; what the
+selection becomes of them, by the keys held, is every rectangle's rule, `ui/regionMode.ts`),
+`preview/groupTransform.ts` (several clips scaled or turned
 as one about the centre of their union box: the box the handles frame, the smallest factor, and
 where each member ends up), `preview/align.ts` (how far each box moves to align or distribute them),
 `preview/boxes.ts` (the box that encloses a placed formula, and the frame's), `preview/geometry.ts`
@@ -270,7 +271,8 @@ press) gets a `reach`, the `symbolRadius` of align by symbol in scene units, and
 is what the click takes; the overlay draws that circle dashed, in the accent over its contrast,
 `halo.selector`), `preview/glyphPick.ts` (the glyph pick, D74: with Alt, a click on a glyph of a
 formula picks it — again takes it out, Shift the range from the last one — and a drag from a formula
-a rectangle that picks the glyphs it touches, Shift adding, under the Creator's rules; the pick is
+a rectangle that picks the glyphs it touches, Shift adding (Ctrl/⌘ does nothing to it: this
+rectangle is apart from the one rule of `regionMode.ts`); the pick is
 `parts`, the glyphs of each of one or more clips in the order the clips joined, D117: a click on a
 glyph of another formula adds a part, a range stays within its formula and the rectangle takes the
 glyphs of every formula it touches; what a part names, `'all'` for every glyph of its formula; how
@@ -416,7 +418,9 @@ how many of them the formula does not hide anyway (`leftOutGlyphs` and `startHid
 `clipEdit.ts`), with the button that brings those back (`clearStartHidden`: the ones the formula
 hides stay in the list); the line waits while the clip starts empty);
 `timeline/relationBands.ts` (the stripe of each relation band in the lane of its clip: bands that
-overlap in time share the lane); `timeline/clipOps.ts`, `trackLayout.ts`, `marquee.ts` (the
+overlap in time share the lane); `timeline/TrackLane.tsx` (a track's lane: an unlocked audio lane
+takes the audio files dragged from the desktop, [§11, media](11f-media-audio.md));
+`timeline/clipOps.ts`, `trackLayout.ts`, `marquee.ts` (the
 selection rectangle over the lanes: the clips it touches in time and rows), `groupTrim.ts` (a
 trim of the selected clips together, D168: who takes part — the pressed clip alone, or with it
 every selected clip of the scene and of the sound that can be trimmed —, how far the edge of each
@@ -473,7 +477,10 @@ key, and the pointer's own `altKey` corrects a missed key event);
 screen, `ScreenPoint`, never as a place of the timeline's space —, and `isMainClick`, which every
 press asks instead of reading the button: on a Mac a Ctrl+click is the secondary click, whose press
 of the main button takes, moves and writes nothing before its menu opens;
-`app/build/__tests__/mainClick.test.ts` reads the sources for it); `ui/focus.ts` (`keepFocus` for
+`app/build/__tests__/mainClick.test.ts` reads the sources for it; and `releasedByLoss`, which tells
+a pointer capture lost with no button held — how the click of a trackpad let go while the finger
+still moves is told, before its `pointerup` — from one taken away: the first ends a gesture as a
+release does, the second gives it up); `ui/focus.ts` (`keepFocus` for
 toolbar buttons, `rovingIndex` for tabs, segments and menus, `typeAheadIndex` for a letter typed in
 a menu or on the bar, `captureFocus` for popups, and `inOpenMenu`, whether a key is for a menu that
 is open — pressed in one, on the bar while one of its menus is open, or on the page while one is
@@ -682,10 +689,16 @@ is gone (`returnSearchFocus`: only then can the Preview, no longer inert, take i
 and `navigateRows` of `formulaSelection.ts` over the results of the tab, `startFormulaDrag`,
 `openFormulaEditor`, and `FormulaSelectionMenu.tsx`, the menu of the selected formulas, which the
 Creator list opens too. A region (D155) is a rectangle dragged from the empty space of the results
-— a card keeps its own press, for its click and its drag —: `creator/regionSelect.ts`, pure, says
-what it does by the keys held at the press (`regionMode`: none replaces the selection, the selected
-objects the tab or the text hide leaving it as on a plain click; Shift adds; Ctrl/⌘ takes out),
-which cards it touches and what the selection becomes (`regionSelection`), with its corners in the
+— a card keeps its own press, for its click and its drag —: `ui/regionMode.ts`, pure and the same
+for every rectangle of the app, says what one does by the keys held at its press (`regionMode`: none
+replaces the selection; Shift adds; Ctrl/⌘ inverts what it touches — what was selected leaves, what
+was not joins, as a Ctrl/⌘+click does to one thing —; both add) and what the selection becomes
+(`regionMerge`, worked out from the selection at the press at every move, so that a rectangle that
+shrinks gives back), and that a press or a click on empty space with one of those keys held clears
+nothing (`keepsSelection`: it touched nothing — the panels' `clearSelectionOnBackground`, the glyph
+views and the pair editors ask it); `creator/regionSelect.ts`, pure, says which cards it touches
+(`regionSelection`: with no key the selected objects the tab or the text hide leave the selection,
+as on a plain click), with its corners in the
 coordinates of the results' content (`contentPoint`, `contentBox`), so that it stays on its cards
 while the list scrolls under it; `creator/useRegionSelect.ts` is the gesture — the rectangle
 measured again on each move and each scroll, drawn as the app's other rectangles (`.marquee-box`),

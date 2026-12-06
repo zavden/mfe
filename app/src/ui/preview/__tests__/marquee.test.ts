@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Box } from '../../../geom';
 import type { ClipId } from '../../../model';
-import { clipsTouching, marqueeRect, mergeMarquee } from '../marquee';
+import { clipsTouching, marqueeRect } from '../marquee';
 
 const box = (minX: number, minY: number, maxX: number, maxY: number): Box => ({
   minX,
@@ -72,35 +72,5 @@ describe('clipsTouching', () => {
 
   it('touches nothing in an empty map', () => {
     expect(clipsTouching(new Map(), box(-10, -10, 10, 10))).toEqual([]);
-  });
-});
-
-describe('mergeMarquee', () => {
-  it('adds the touched clips after the initial selection when additive', () => {
-    expect(mergeMarquee(['a', 'b'], ['c', 'd'], true)).toEqual(['a', 'b', 'c', 'd']);
-  });
-
-  it('lists a clip once when it was selected and is touched too', () => {
-    expect(mergeMarquee(['a', 'b'], ['c', 'b', 'a'], true)).toEqual(['a', 'b', 'c']);
-  });
-
-  it('keeps the initial selection when nothing is touched', () => {
-    expect(mergeMarquee(['b', 'a'], [], true)).toEqual(['b', 'a']);
-    expect(mergeMarquee([], [], true)).toEqual([]);
-  });
-
-  it('is the touched clips alone when not additive', () => {
-    expect(mergeMarquee(['a', 'b'], ['c', 'b'], false)).toEqual(['c', 'b']);
-    expect(mergeMarquee(['a', 'b'], [], false)).toEqual([]);
-  });
-
-  it('does not change its inputs', () => {
-    const initial = ['a'];
-    const touched = ['b'];
-    const merged = mergeMarquee(initial, touched, true);
-    merged.push('z');
-    expect(initial).toEqual(['a']);
-    expect(touched).toEqual(['b']);
-    expect(mergeMarquee(initial, touched, false)).not.toBe(touched);
   });
 });

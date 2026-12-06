@@ -17,6 +17,7 @@ app/src/data/** -text
 *.mp3 binary
 *.mp4 binary
 *.m4a binary
+*.flac binary
 *.wav binary
 *.webm binary
 *.webp binary

@@ -1,14 +1,15 @@
 import { expect, test, type Locator, type Page } from './test';
 import { pinMathJax, switchCreatorView } from './creatorHelpers';
-import { getProject, openWithProject, selectionOf } from './helpers';
+import { getProject, moveUnpressed, openWithProject, selectionOf } from './helpers';
 import { relationProject } from './relationsHelpers';
 
 /* Selecting formulas by region in the Creator's own list (D172), in the list view and in the
  * block view: a rectangle dragged from the empty space of the list selects the rows or blocks it
- * touches — with no key it replaces the selection, with Shift it adds, with Ctrl/⌘ it takes out;
- * with Alt held it may start on a row or a block too, whose own drag then does not start. A
- * group's row is no formula, and a closed group's formulas are not drawn: neither is touched.
- * Escape gives the selection back, and the rectangle stays on its rows while the list scrolls. */
+ * touches — with no key it replaces the selection, with Shift it adds, with Ctrl/⌘ it inverts
+ * what it touches (a selected row leaves, one that was not joins); with Alt held it may start on
+ * a row or a block too, whose own drag then does not start. A group's row is no formula, and a
+ * closed group's formulas are not drawn: neither is touched. Escape gives the selection back, and
+ * the rectangle stays on its rows while the list scrolls. */
 
 const FORMULAS = ['a+b', 'c=d', 'x^2', 'y', 'z', 'u+v', 'w', 'k'].map((latex, i) => ({
   id: `f${i}`,
@@ -72,7 +73,7 @@ async function openList(page: Page, view: 'list' | 'grid' = 'list'): Promise<voi
   await expect(card(page, 'f0')).toBeVisible();
 }
 
-test('in the list view, a region from the empty space selects the rows it touches; Shift adds; Ctrl/⌘ takes out', async ({
+test('in the list view, a region from the empty space selects the rows it touches; Shift adds; Ctrl/⌘ inverts', async ({
   page,
 }) => {
   await openList(page);
@@ -93,15 +94,52 @@ test('in the list view, a region from the empty space selects the rows it touche
   await drag(page, { x: margin, y: f3.y + 6 }, centre(f3), ['Shift']);
   expect(await selected(page)).toEqual(['f0', 'f1', 'f3']);
 
-  // Ctrl/⌘: from the gap under the first row, up into it.
-  await drag(page, { x: centre(f0).x, y: f0.y + f0.height + 4 }, centre(f0), ['ControlOrMeta']);
+  // Ctrl/⌘: from the gap under the first row, up into it. It inverts what it touches: the row
+  // was selected, and leaves.
+  const overFirst = () =>
+    drag(page, { x: centre(f0).x, y: f0.y + f0.height + 4 }, centre(f0), ['ControlOrMeta']);
+  await overFirst();
   expect(await selected(page)).toEqual(['f1', 'f3']);
   await expect(card(page, 'f0')).toHaveAttribute('aria-selected', 'false');
+  // The same rectangle again: the row is not selected now, and joins.
+  await overFirst();
+  expect(await selected(page)).toEqual(['f0', 'f1', 'f3']);
+  await expect(card(page, 'f0')).toHaveAttribute('aria-selected', 'true');
+  // One over two rows, one selected and one not: each is inverted.
+  const f2 = await cardBox(page, 'f2');
+  await drag(page, { x: margin, y: f2.y + 6 }, centre(f3), ['ControlOrMeta']);
+  expect(await selected(page)).toEqual(['f0', 'f1', 'f2']);
+  await drag(page, { x: margin, y: f2.y + 6 }, centre(f3), ['ControlOrMeta']);
+  await overFirst();
+  expect(await selected(page)).toEqual(['f1', 'f3']);
 
   // The menu of a row acts on what the regions selected.
   await card(page, 'f3').click({ button: 'right' });
   await expect(page.getByTestId('formula-menu-header')).toHaveText('2 formulas');
   await page.keyboard.press('Escape');
+});
+
+test('a region keeps what it selected when the click is let go while the pointer still moves', async ({
+  page,
+}) => {
+  await openList(page);
+  const area = await boxOf(list(page));
+  const f0 = await cardBox(page, 'f0');
+  const f1 = await cardBox(page, 'f1');
+  const to = centre(f1);
+  await page.mouse.move(area.x + 3, f0.y + 6);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await expect(region(page)).toBeVisible();
+  expect(await selected(page)).toEqual(['f0', 'f1']);
+  // A trackpad's release with the finger still moving: a move without buttons, the list's
+  // capture lost before it, and the release last (`ui/pointer.ts`, `releasedByLoss`).
+  await moveUnpressed(page, to.x + 2, to.y);
+  expect(await selected(page)).toEqual(['f0', 'f1']);
+  await page.mouse.up();
+  await expect(region(page)).toHaveCount(0);
+  expect(await selected(page)).toEqual(['f0', 'f1']);
+  await expect(card(page, 'f1')).toHaveAttribute('aria-selected', 'true');
 });
 
 test('in the block view, a region from the gaps selects the blocks; not a group, nor its hidden formulas', async ({
@@ -173,7 +211,7 @@ test('with Alt a region starts on a row, whose drag does not start; a plain drag
   expect((await getProject(page)).clips).toHaveLength(0);
   await expect(page.getByTestId('formula-editor')).toHaveCount(0);
 
-  // Alt+Shift adds, from a row too; Alt+Ctrl/⌘ takes out.
+  // Alt+Shift adds, from a row too; Alt+Ctrl/⌘ inverts: a selected card goes out.
   await drag(page, centre(f0), nudge(f0, 20, 4), ['Alt', 'Shift']);
   expect(await selected(page)).toEqual(['f0', 'f1', 'f2']);
   await drag(page, centre(f2), nudge(f2, -20, -4), ['Alt', 'ControlOrMeta']);

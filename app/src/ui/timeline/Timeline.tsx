@@ -131,7 +131,8 @@ import { along } from './axis';
 import { useHeaderWidth } from './headerWidth';
 import { TimelineScrollbars } from './TimelineScrollbars';
 import { useFlyKey } from './useFlyKey';
-import { isMainClick } from '../pointer';
+import { isMainClick, type ScreenPoint } from '../pointer';
+import { TrackLane } from './TrackLane';
 
 /** The menu open on the timeline: adding an animation at a time of a clip (the region's, the
  * playhead's, or the one clicked: `clipMenuTime`), the menu of the selected clips when there are
@@ -234,6 +235,9 @@ export function Timeline() {
     hoverTip.move((clipId as ClipId | null) ?? null, event.clientX, event.clientY);
   };
   const { ghost, clearGhost, onLaneDragOver, onLaneDrop } = useFormulaDrop(timeAt);
+  /** The time a recording dropped on a lane starts at: one of the Audio tab, or a file of the
+   * desktop (TrackLane). Not snapped. */
+  const dropTime = (point: ScreenPoint) => Math.max(0, timeAt(along(point)));
   useTimelineKeys();
   // T held: the view follows the mouse along time; with Shift, the playhead does (useFlyKey.ts).
   const flying = useFlyKey(scrollRef, scrubTo);
@@ -565,7 +569,10 @@ export function Timeline() {
                           timelineClips(project).filter((c) => c.trackId === track.id).length
                         }
                       />
-                      <div
+                      <TrackLane
+                        track={track}
+                        dropTime={dropTime}
+                        pxPerSecond={px}
                         className={`tl-lane${track.hidden ? ' is-hidden' : ''}${track.locked ? ' is-locked' : ''}`}
                         role="presentation"
                         data-testid={`track-lane-${track.id}`}
@@ -603,7 +610,7 @@ export function Timeline() {
                                   data.assetId,
                                   data.sourceStart,
                                   data.sourceEnd,
-                                  Math.max(0, timeAt(along(e))),
+                                  dropTime(e),
                                   track.id,
                                 );
                             } catch {
@@ -725,7 +732,7 @@ export function Timeline() {
                             }}
                           />
                         )}
-                      </div>
+                      </TrackLane>
                     </div>
                   ))}
                   {project.tracks.length === 0 && (

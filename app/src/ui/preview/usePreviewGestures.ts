@@ -39,7 +39,8 @@ import {
 } from '../../store';
 import { contoursBox, type Box } from '../../geom';
 import { partEditOf } from '../animations/transformEdit';
-import { isDrag, isMainClick, screenPoint } from '../pointer';
+import { isDrag, isMainClick, releasedByLoss, screenPoint, type ScreenPoint } from '../pointer';
+import { regionMerge, regionMode } from '../regionMode';
 import { turnSymbolReach, usePreferences } from '../preferences';
 import { OWN_WHEEL, scrollPans, zoomFactor } from '../pinch';
 import { isModalOpen } from '../project/modalStack';
@@ -102,7 +103,7 @@ import {
   sameSelection,
   STROKE_SLACK,
 } from './interaction';
-import { clipsTouching, marqueeRect, mergeMarquee } from './marquee';
+import { clipsTouching, marqueeRect } from './marquee';
 import { previewEditableClips } from './previewLock';
 import type { SnapGuide } from './snap';
 import { keyIsTaken, modeOwnsKey } from './modeKeys';
@@ -343,28 +344,6 @@ export function usePreviewGestures(ctx: PreviewGestureContext): PreviewGestures 
     });
   };
 
-  useEffect(() => {
-    const canvas = initialCanvasRef.current.current;
-    const dispose = () => {
-      historyOwner.current?.cancel();
-      historyOwner.current = null;
-      gesture.current = null;
-      pointerId.current = null;
-      setMarquee(null);
-      setAxisLock(null);
-    };
-    const lost = (event: PointerEvent) => {
-      if (event.pointerId === pointerId.current) dispose();
-    };
-    const offLoad = onProjectLoaded(dispose);
-    canvas?.addEventListener('lostpointercapture', lost);
-    return () => {
-      offLoad();
-      canvas?.removeEventListener('lostpointercapture', lost);
-      dispose();
-    };
-  }, []);
-
   // The handles are the objects': they go with them, but for a drag of one that still runs.
   const handlesVisible =
     geometry !== null &&
@@ -483,7 +462,7 @@ export function usePreviewGestures(ctx: PreviewGestureContext): PreviewGestures 
         kind: 'marquee-press',
         startPixel: screenPoint(event),
         startScene: sceneOf(event),
-        additive: event.shiftKey || event.ctrlKey || event.metaKey,
+        mode: regionMode(event),
         restore: useUiStore.getState().selection,
         still: true,
       };
@@ -577,7 +556,7 @@ export function usePreviewGestures(ctx: PreviewGestureContext): PreviewGestures 
         kind: 'marquee-press',
         startPixel: screenPoint(event),
         startScene: point,
-        additive,
+        mode: regionMode(event),
         restore: ui.selection,
       };
       return;
@@ -850,7 +829,7 @@ export function usePreviewGestures(ctx: PreviewGestureContext): PreviewGestures 
       gesture.current = {
         kind: 'marquee',
         startScene: active.startScene,
-        additive: active.additive,
+        mode: active.mode,
         restore: active.restore,
         initial: highlightedClipIds(active.restore),
         cancelled: false,
@@ -867,7 +846,7 @@ export function usePreviewGestures(ctx: PreviewGestureContext): PreviewGestures 
       setMarquee(rect);
       setGlyphMarquee(false);
       const touched = clipsTouching(fullBoxes, rect).filter((id) => !lockedIds.has(id));
-      const ids = mergeMarquee(box.initial, touched, box.additive);
+      const ids = regionMerge(box.initial, touched, box.mode);
       const ui = useUiStore.getState();
       const next = marqueeSelection(box.restore, ids);
       if (!sameSelection(ui.selection, next)) ui.select(next);
@@ -969,18 +948,19 @@ export function usePreviewGestures(ctx: PreviewGestureContext): PreviewGestures 
     setCursor(hit ? 'move' : 'default');
   };
 
-  const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (event.pointerId !== pointerId.current) return;
+  /** End the gesture of the pointer the canvas holds, at `at`: its button let go (`released`), or
+   * the pointer cancelled, which takes back what a drag wrote. */
+  const endGesture = (at: ScreenPoint, canvas: Element, released: boolean) => {
+    const pointer = pointerId.current;
+    if (pointer === null) return;
     pointerId.current = null;
     const active = gesture.current;
     gesture.current = null;
     const owner = historyOwner.current;
     historyOwner.current = null;
-    if (event.type === 'pointercancel') owner?.cancel();
-    else owner?.end();
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
+    if (released) owner?.end();
+    else owner?.cancel();
+    if (canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
     // A click (no drag) on one clip of a multi-selection selects that clip alone.
     if (active?.kind === 'press' && active.collapseTo) {
       useUiStore.getState().select({ kind: 'clips', ids: [active.collapseTo] });
@@ -988,16 +968,16 @@ export function usePreviewGestures(ctx: PreviewGestureContext): PreviewGestures 
     // A click (no drag) on empty space clears the selection; a modifier click keeps it.
     if (
       active?.kind === 'marquee-press' &&
-      !active.additive &&
-      event.type === 'pointerup' &&
-      !(active.still && isDrag(event, active.startPixel))
+      active.mode === 'replace' &&
+      released &&
+      !(active.still && isDrag(at, active.startPixel))
     ) {
       useUiStore.getState().select({ kind: 'none' });
     }
     // An Alt+click (no drag) on a formula picks the glyph under it, or clears the pick.
     if (
       active?.kind === 'glyph-press' &&
-      event.type === 'pointerup' &&
+      released &&
       currentPickRevision(active.clipId, active.revision)
     ) {
       const current = useGlyphPick.getState().current();
@@ -1019,6 +999,43 @@ export function usePreviewGestures(ctx: PreviewGestureContext): PreviewGestures 
     }
     setCursor('default');
   };
+  const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (event.pointerId !== pointerId.current) return;
+    endGesture(event, event.currentTarget, event.type === 'pointerup');
+  };
+  // The release told by the lost capture ends the gesture as this render of the panel would.
+  const latestEnd = useRef<(at: ScreenPoint, canvas: Element) => void>(() => {});
+  useEffect(() => {
+    latestEnd.current = (at, canvas) => endGesture(at, canvas, true);
+  });
+  // What holds the pointer lets go of it when the capture is taken away, when another document
+  // opens and when the panel goes.
+  useEffect(() => {
+    const canvas = initialCanvasRef.current.current;
+    const dispose = () => {
+      historyOwner.current?.cancel();
+      historyOwner.current = null;
+      gesture.current = null;
+      pointerId.current = null;
+      setMarquee(null);
+      setAxisLock(null);
+    };
+    const lost = (event: PointerEvent) => {
+      if (event.pointerId !== pointerId.current) return;
+      // A click let go while the pointer still moves comes as a capture lost with no button held
+      // (`releasedByLoss`), before its `pointerup`: the gesture ends here as on a release. With
+      // the button held the pointer was taken away, and the gesture is given up.
+      if (canvas && releasedByLoss(event)) latestEnd.current(event, canvas);
+      else dispose();
+    };
+    const offLoad = onProjectLoaded(dispose);
+    canvas?.addEventListener('lostpointercapture', lost);
+    return () => {
+      offLoad();
+      canvas?.removeEventListener('lostpointercapture', lost);
+      dispose();
+    };
+  }, []);
 
   const onPointerLeave = () => {
     setHaloAt(null);

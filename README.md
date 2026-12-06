@@ -1,10 +1,115 @@
 # Manim Formula Editor
 
 A web-based, video-editor-style tool for animating formula manipulations, built as a companion
-for [Manim](https://www.manim.community/) (ManimCE and ManimGL).
+for [Manim](https://www.manim.community/) (ManimCE and ManimGL). It runs entirely in the browser,
+from a folder on your disk, and it is free and open source under the MIT license.
 
 It is an independent project: it is not affiliated with 3Blue1Brown or the Manim Community, nor
 endorsed by them. It writes scenes for their libraries.
+
+## Install
+
+**The ready-built app** needs neither Git nor Node.js:
+
+1. Download `manim-formula-editor-1.0.1.zip` (about 2.5 MB) from the
+   [releases page](https://github.com/zavden/mfe/releases/latest).
+2. Unzip it anywhere.
+3. Open the `index.html` of its folder in your browser: a double click, or drag it onto a browser
+   window. A recent Chrome or Edge gives the whole editor ([Browsers](#browsers), below).
+
+Keep the folder together: the fonts, Chroma Lab and the license files are beside the page.
+
+**Built from the source**, with Git and Node.js and npm (22.22.2 or later in the 22 line, 24.15.0 or
+later in the 24 line, or any version from 26 on):
+
+```bash
+git clone https://github.com/zavden/mfe.git
+cd mfe/app
+npm install
+npm run build          # type-checks the app and writes the editor into app/dist/
+```
+
+Then open `app/dist/index.html`, as above. To update: `git pull`, `npm install`, `npm run build`
+again; your projects are your own files, and a new build does not touch them. `npm run dev` runs
+the development server instead (`http://localhost:5173/`): the same editor, with the changes to its
+code shown at once.
+
+**Check that it works.** **Help → About** names the version, 1.0.1. In the Creator press **+ New**,
+type `x + 3 = 5` in the Raw LaTeX field and press **Apply**: the line beside the button reads
+`5 glyphs · MathJax`.
+
+## Optional requirements
+
+The editor needs nothing but a browser: it writes, previews and plays an animation, and exports it,
+by itself. Each of the following adds something, and none is required.
+
+| Optional | What it gives you | What it takes |
+| --- | --- | --- |
+| **The companion** | One Python file of this repository, `companion/mfe_companion.py`, that the editor finds by itself. It is the door to the three rows below it. | Python 3.10 or later, nothing to install: `python3 companion/mfe_companion.py serve` (on Windows `python`) |
+| LaTeX and dvisvgm, through the companion | **Exact glyphs**: formulas compiled by real LaTeX, as Manim compiles them, so the exported scene reaches every glyph Manim makes; accented letters and LaTeX's own line breaks in a LaTeX text. | `latex` and `dvisvgm` on the PATH (TeX Live, MacTeX, MiKTeX) |
+| ffmpeg, through the companion | **Fast video**: x264, ProRes and GIF besides the browser's MP4 and WebM, and AAC sound in an MP4 where the browser has no AAC encoder (Chrome on Linux). | `ffmpeg` and `ffprobe` on the PATH |
+| Manim's Python, through the companion | **Font text** shaped by Pango (on Linux), and **Render with Manim**: the exported scene rendered by your Manim from the editor. | `--ce-python` / `--gl-python`; to render, `--allow-manim-render` too; font text needs Pango 1.50 or later, Cairo, Fontconfig and ManimPango in that Python |
+| **Manim** | Runs the Python the editor exports: ManimCE 0.22 or ManimGL 1.7. | Installed as [ManimCE's](https://docs.manim.community/en/stable/installation.html) or [ManimGL's](https://3b1b.github.io/manim/getting_started/installation.html) documentation says |
+
+`python3 companion/mfe_companion.py health` says what this machine has and, for what it lacks, the
+command that installs it. [Exact mode](#exact-mode-optional-companion) gives every option of the
+companion, [Without the companion](#without-the-companion) says in detail what there is without it,
+and the sections [On Windows](#on-windows) and [On macOS](#on-macos) what differs there.
+
+**Chroma Lab**, the editor's color studio, is no requirement: it comes inside every build
+(`dist/chroma-lab/`, a pinned and verified copy of
+[its own repository](https://github.com/zavden/chromalab)), works offline and opens from
+**Preferences → Chroma Lab…**. It has harmonies, linked roles, contrast against the scene
+background, seeds, extraction from an image and animated scenes to try a palette on, and a theme
+goes to the editor's palettes on one click. It was written for this editor and is kept in a
+repository of its own only so that both code bases stay manageable; it also opens alone
+(`index.html` of its repository). Without it, a palette is still made and edited in
+**Preferences → Editor palettes**.
+
+### Browsers
+
+The editor runs in any recent browser. What differs is whether the page may open and write the
+files and folders of your disk: Chrome and Edge give it the File System Access API, Firefox and
+Safari do not. In Chrome and Edge **File → Save** writes the file you opened and a synced folder is
+read again whenever the Projects dialog opens; in Firefox and Safari a save downloads a new file, a
+synced folder is taken as it is at that moment, and a video is put together in memory and
+downloaded at the end.
+
+## Without a server
+
+The editor opens with a double click on its `index.html`, from a `file://` address: the folder of
+the ZIP, or `app/dist/` once built. It is the same editor as the development server: formulas
+drawn by MathJax, the timeline with every block, relation and path, the camera, braces, shapes and
+lines, projects opened and saved in place (Chrome and Edge), the autosave, the templates, the
+palettes and Chroma Lab, the examples of **Help → Examples**, and every export the browser makes by
+itself: Python for ManimCE and ManimGL, video (MP4 and WebM), the frame as a PNG image, audio and
+the scene as a web page.
+
+**Its advantages:**
+
+- Nothing to install or start: no Node.js, no server, no port, no account.
+- Nothing from the network: it works offline, since its one script, its fonts and Chroma Lab are in
+  the folder.
+- It travels: copy the folder to another place, another disk or another computer and open it there.
+
+**Its drawbacks:**
+
+- **One storage for every page opened from disk.** Chrome gives every page opened from a file the
+  same storage: the autosave, your templates, your palettes and the recordings you imported live in
+  that browser profile, shared with any other page opened from disk, and clearing the site's data
+  clears them. A project saved to a file is what keeps the work.
+- **The companion refuses it** unless it was started with `--allow-file-origin` (the app shows the
+  command). Or let the companion serve the editor itself, `serve --app app/dist`, and open
+  `http://127.0.0.1:7799/app/`: the page is then the companion's own origin, with storage of its
+  own, and nothing has to be allowed.
+
+| Way | You run | You open | The companion |
+| --- | --- | --- | --- |
+| From disk | Nothing (or `npm run build`, once) | `index.html` | Needs `--allow-file-origin` |
+| The development server | `npm run dev` | `http://localhost:5173/` | Accepts it as it is |
+| Served by the companion | `mfe_companion.py serve --app app/dist` | `http://127.0.0.1:7799/app/` | Is the page's own origin |
+
+## What it does
 
 - **Creator** — write LaTeX formulas (single-string), pick LaTeX packages, tag and color them.
 - **Font text** — compose Unicode text with Pango and position its actual contours on a scene stage.
@@ -22,19 +127,11 @@ endorsed by them. It writes scenes for their libraries.
 - **Colors** — palettes by role, made and edited in the editor or designed in Chroma Lab, its
   color studio, and applied to new objects or to a whole project.
 
-The app runs entirely in the browser (formulas rendered with MathJax). An optional local
-_companion_ (Python, standard library only) adds exact Manim glyph order through LaTeX + dvisvgm,
-native Pango text, fast video encoding through ffmpeg, and rendering with a local Manim install.
-
-Two parts add to the editor, and neither is required ([Optional parts](#optional-parts)): **Chroma
-Lab**, the color studio, which comes inside every build and is the recommended way to design a
-palette, and the companion.
-
 **Documentation.** A guide that goes from the first formula to the last detail — pages with live
 examples that play in the browser, captures of every panel, five step-by-step tutorials and a
 reference of every shortcut, menu and preference — is in [`docs/web/`](docs/web/index.html). It
 needs no server and no network: clone the repository and open `docs/web/index.html` in a browser.
-This README stays the complete reference of what the app does.
+The rest of this README is the complete reference of what the app does.
 
 **The website.** `docs/` is the project's website as it is, with no build: its `index.html` is the
 project's page, which plays examples of the documentation and links into it. GitHub Pages serves it
@@ -144,16 +241,31 @@ by itself.
 ### Audio workflow
 
 Open **Creator → Audio → Import audio…**, or drag audio files from the desktop onto that tab, to
-import MP3, WAV or another format this browser can actually decode. A file that comes in under the
-name of another recording asks for a name of its own first (the first free numbered name is
-proposed; **Don’t import** leaves the file out), and a file the project already has is not imported
-twice: a notice names its recording. The original recording is reusable: choose a source interval
-and **Add to timeline**, or drag the button onto an unlocked audio row. **Add to timeline** places
-the clip at the playhead, on the first unlocked audio row with room there, and adds a row when none
-has room; a drop on a full row is refused, never shortened. Each placement has its own trim and
-volume curve. A recording is renamed in its row of the tab: type the new name and press Enter or
-leave the field (Escape takes the edit back). Audio rows mix together; clips within one row cannot
-overlap. Reordering audio rows does not change the visual stacking order.
+import MP3, WAV or another format this browser can actually decode. Files come in one after another,
+in the order given; the tab shows which one is being read, and **Cancel** stops it and drops the
+ones still waiting. A file that comes in under the name of another recording asks for a name of its
+own first (the first free numbered name is proposed; **Don’t import** leaves the file out), and a
+file the project already has is not imported twice: a notice names its recording. A folder dropped
+with them is skipped with a notice (drop the audio files themselves), and so is a drag that brings
+no file the browser can read (a recording dragged out of another app, or out of a compressed
+folder): drag the file from a folder instead. The original recording is reusable: choose a source
+interval and **Add to timeline**, or drag the button onto an unlocked audio row. **Add to timeline**
+places the clip at the playhead, on the first unlocked audio row with room there, and adds a row
+when none has room; a drop on a full row is refused, never shortened. Each placement has its own
+trim and volume curve. A recording is renamed in its row of the tab: type the new name and press
+Enter or leave the field (Escape takes the edit back). Audio rows mix together; clips within one row
+cannot overlap. Reordering audio rows does not change the visual stacking order.
+
+Audio files can also be dragged from the desktop straight onto an unlocked audio row of the
+timeline. While they are over it, the row is outlined and a line marks the time the first one will
+start at: the time under the pointer, not snapped. Let go, they are imported as from the Audio tab
+(which the Creator shows, unless it is folded) and each recording is placed whole on that row, at
+most 60 minutes of it, the next one where the one before ends; a file the project already has places
+its recording, with no notice. A recording that does not fit there (the row is taken at that time,
+was locked or deleted meanwhile, or the clip would end after 60 minutes of project time) is still
+imported, without a clip, and a warning says why: it is never shortened, nor put on another row.
+Undo takes the clip away first, then the recording. A locked audio row, a visual row and the rest of
+the timeline take no files.
 
 Drag a clip from anywhere on it to move it, or its upper edge handles to trim or restore source
 content. Select audio and press **S** to split at the playhead; duplicate with Ctrl/⌘+D, delete with
@@ -320,9 +432,10 @@ this version.
   any other. A rectangle dragged from the empty space of the results (between the cards, or around
   them) selects the cards it touches: with no key, they become the selection — the selected objects
   the tab or the text hide leave it, as on a plain click on a card —; with Shift they are added;
-  with Ctrl/⌘ they are taken out. The list may scroll under it, and the rectangle stays on the cards
-  it was drawn over; Esc gives the selection back. A press on a card is still the card's: its click,
-  and its drag onto the timeline.
+  with Ctrl/⌘ they are inverted: a card that was selected leaves the selection, and one that was not
+  joins it, as a Ctrl/⌘+click does to one card. The list may scroll under it, and the rectangle
+  stays on the cards it was drawn over; Esc gives the selection back. A press on a card is still the
+  card's: its click, and its drag onto the timeline.
   The Creator's own list takes the same rectangle, in the list and in the block view alike: dragged
   from its empty space (its margins, the gaps between the rows or the blocks, the room under the
   last one) it selects the rows or blocks of formulas it touches, with the same keys, Esc and
@@ -357,8 +470,9 @@ this version.
   label, which is written in this editor, has the keypad too.
   The glyph view draws every
   glyph, with its index under the pointer: click one, Shift+click a range, Ctrl/⌘+click to toggle or
-  drag a box over several (Ctrl/⌘ adds), then choose a colour or hide them at the start (or
-  right-click the selection for the same actions). The key beside the **Glyphs**
+  drag a box over several (with Shift it adds them; with Ctrl/⌘ it inverts them, as the click does),
+  then choose a colour or hide them at the start (or right-click the selection for the same
+  actions). The key beside the **Glyphs**
   title lists the glyphs under the drawing, a key each with its index and label, which is also how
   to pick them from the keyboard; the list is left out until asked for, and the browser remembers
   the choice. Ctrl/⌘+click or Shift+click
@@ -504,7 +618,8 @@ this version.
   (`#RRGGBB` or `#RGB`, with or without the `#`), applied with Enter or with Apply.
 - **Timeline** (bottom): tracks (rename, hide, lock, reorder), clips you move, trim, duplicate
   (Ctrl/⌘+D) and delete (Shift or Ctrl/⌘ + click selects several; a drag on an empty stretch of a
-  lane draws a rectangle that selects the clips it touches, Shift or Ctrl/⌘ adds them, Esc cancels;
+  lane draws a rectangle that selects the clips it touches — with Shift it adds them, with Ctrl/⌘ it
+  inverts them: a selected clip leaves the selection, the others join it —, Esc cancels;
   with several selected, right-click one of them, or Shift+F10, for what the Creator offers their
   formulas — Edit together…, Apply match colors —, Unlink formula (below: one copy per formula,
   which its selected clips share) and Duplicate or Delete the clips; and an edge of one of them,
@@ -935,7 +1050,8 @@ this version.
   clip, or after the last relation of the two clips, and the editor's Animation tab says so.
   **Create relation…** opens the relation
   editor: click a glyph on each side to link them, Shift+click several glyphs on a side (or drag a
-  box over them; Shift or Ctrl/⌘ adds) and press **Link** for one-to-many or many-to-one pairs
+  box over them: Shift adds them, Ctrl/⌘ inverts them, on each side it touches) and press **Link**
+  for one-to-many or many-to-one pairs
   (right-click the selected glyphs to restyle or delete their links, or, for one link, **Edit
   path…** to shape the curve its glyphs follow — see *Custom paths* below); linking onto a glyph
   that is already a target adds the source to that pair, so that two glyphs become one (such a pair
@@ -1398,7 +1514,8 @@ this version.
   and opens Editor palettes the same way. The file can also be dragged onto the Chroma
   Lab dialog or onto Editor palettes, one file at a time. Over Chroma Lab the drop area appears only
   for a file the browser reports as JSON, so a picture still reaches the studio's image extractor. A
-  file dropped anywhere else in the editor does nothing, instead of opening in its place. The
+  file dropped anywhere else in the editor does nothing, instead of opening in its place (files are
+  taken only there, on the Creator's Audio tab and on an unlocked audio row of the timeline). The
   general "Export palette" JSON has no named roles and cannot be imported into the editor. Send or
   export your Chroma theme before closing if you need to keep it: browser storage may be
   unavailable. **Editor palettes…** imports, previews, renames, exports, activates and deletes up to
@@ -1634,48 +1751,17 @@ letters elsewhere (Dvorak, AZERTY) keeps its own: the shortcut is the key that t
 | F (held) | the Preview with the multicamera on, in the world view | The pointer takes the objects of the scene, as in the camera view, instead of the camera’s rectangles: they are selected, moved and transformed while the key is down, and the scene does not play |
 | ? | outside text fields and dialogs | Show the keyboard shortcuts |
 
-Clicks: Shift+click selects a range, Ctrl/⌘+click toggles, a box dragged over glyphs selects them
-(Ctrl/⌘ adds); a double-click on a formula card or on a clip opens the formula editor, and on an
-animation block its dialog. In the preview, Ctrl/⌘+click or Shift+click adds a clip to the selection
-or takes it out, and a drag on empty space draws a rectangle that selects the clips it touches (with
-Ctrl/⌘ or Shift, it adds them; Esc cancels).
+Clicks: Shift+click selects a range, Ctrl/⌘+click toggles, a box dragged over glyphs selects them; a
+double-click on a formula card or on a clip opens the formula editor, and on an animation block its
+dialog. In the preview, Ctrl/⌘+click or Shift+click adds a clip to the selection or takes it out,
+and a drag on empty space draws a rectangle that selects the clips it touches (Esc cancels). With
+Shift held, a box or a rectangle adds what it touches to the selection; with Ctrl/⌘ held it toggles
+it — what was selected leaves, the rest joins —; and a click on empty space with either key held
+changes nothing.
 
-## Layout
+## Without the companion
 
-| Path | Contents |
-| --- | --- |
-| `app/` | The web app (Vite + React + TypeScript) |
-| `app/build/` | What a build declares and checks: third-party notices, forbidden content |
-| `companion/` | Optional local helper (`mfe_companion.py`) and its tests (`companion/tests/`) |
-| `docs/` | Architecture (`ARCHITECTURE.md`, the index of its files in `docs/architecture/`), file format, companion protocol, roadmap |
-| `examples/` | Example projects (`*.mfe.json`); four of them are part of the app (**Help → Examples**) |
-| `tests/parity/` | Glyph-parity harness against ManimCE / ManimGL / MathJax |
-| `tests/export/` | Export check: renders exported scenes with real Manim and compares them |
-| `.claude/skills/` | The workflows of a coding agent: `mfe-change` for every change (verify, screenshots, doc reflow) and `mfe-add-object-kind` for a new kind of object |
-| `CLAUDE.md`, `AGENTS.md` | The rules of the repo for a coding agent; the second points to the first |
-
-## Optional parts
-
-The editor works alone, in a browser. Two parts add to it. Neither is required. Chroma Lab is
-recommended to everyone who installs the editor.
-
-| Part | What it adds | How it is installed |
-| --- | --- | --- |
-| **Chroma Lab** (recommended) | The editor's color studio: harmonies, linked roles, contrast against the scene background, seeds, extraction from an image and animated scenes to try a palette on. A theme goes to the editor's palettes on one click. Without it, a palette is still made and edited in **Preferences → Editor palettes**. | It comes inside every build (`dist/chroma-lab/`), as a pinned and verified copy of [its own repository](https://github.com/zavden/chromalab), and opens from **Preferences → Chroma Lab…**. There is nothing else to install. |
-| **Companion** | Exact Manim glyphs through LaTeX, font text, fast video encoding, rendering with a local Manim. [Without the companion](#without-the-companion) says what there is without it. | One Python file, started by hand: [Exact mode](#exact-mode-optional-companion). |
-
-Chroma Lab was written for this editor and is kept in a repository of its own only so that both
-code bases stay manageable. It also opens alone (`index.html` of its repository).
-
-### Without the companion
-
-The build opens with a double click on `app/dist/index.html`: no server, no companion and no
-network. Keep the whole `dist/` folder together: the fonts, Chroma Lab and the license files are
-beside the page. Opened so, the editor does all of its own work: formulas drawn by MathJax, the
-timeline with every block, relation and path, the camera, braces, shapes and lines, projects opened
-and saved in place (Chrome and Edge), the autosave, the templates, the palettes and Chroma Lab, the
-examples of **Help → Examples**, and every export the browser makes by itself: Python for ManimCE
-and ManimGL, video (MP4 and WebM), the frame as a PNG image, audio and the scene as a web page.
+Everything the editor does by itself is listed under [Without a server](#without-a-server).
 
 What the companion adds, and what there is without it:
 
@@ -1729,13 +1815,6 @@ so every formula drawn by MathJax gets the same note there ("matched by position
 runs"), the ones that will come out right and the others alike. The way out is the companion:
 with it online the formulas are rendered by LaTeX, the script addresses Manim's glyphs by their
 index, with no helper, and all of them are drawn ([Exact mode](#exact-mode-optional-companion)).
-
-**Opened from disk.** Chrome gives every page opened from a file the same storage: the autosave,
-your templates, your palettes and the recordings you imported live in that browser profile, shared
-with any other page opened from disk, and clearing the site's data clears them. A project saved to
-a file is what keeps the work. A companion started later is found by itself, but it refuses a page
-opened from a file unless it was started with `--allow-file-origin` (the app shows the command), or
-serves the build itself (`serve --app app/dist`).
 
 ## Development
 
@@ -1916,6 +1995,20 @@ shortcuts…** shows them there:
 | Tab; ←/→; Delete / Backspace; Enter; Shift+F10 or Menu | Tab; ←/→; Delete / Backspace; ↩; ⇧F10 | The same. |
 | Ctrl/⌘ + wheel; Alt + drag on empty space, or the middle button | pinch or ⌘ + wheel; scroll, ⌥ + drag on empty space, or the middle button | A pinch on the trackpad zooms, and a scroll moves the view. |
 | Ctrl/⌘ + wheel; middle button (held) | pinch or ⌘ + wheel; middle button (held) | The same. |
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `app/` | The web app (Vite + React + TypeScript) |
+| `app/build/` | What a build declares and checks: third-party notices, forbidden content |
+| `companion/` | Optional local helper (`mfe_companion.py`) and its tests (`companion/tests/`) |
+| `docs/` | Architecture (`ARCHITECTURE.md`, the index of its files in `docs/architecture/`), file format, companion protocol, roadmap |
+| `examples/` | Example projects (`*.mfe.json`); four of them are part of the app (**Help → Examples**) |
+| `tests/parity/` | Glyph-parity harness against ManimCE / ManimGL / MathJax |
+| `tests/export/` | Export check: renders exported scenes with real Manim and compares them |
+| `.claude/skills/` | The workflows of a coding agent: `mfe-change` for every change (verify, screenshots, doc reflow) and `mfe-add-object-kind` for a new kind of object |
+| `CLAUDE.md`, `AGENTS.md` | The rules of the repo for a coding agent; the second points to the first |
 
 ## License
 

@@ -1,6 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { carriesFiles, carriesType, guardFileDrops, useFileDrop } from '../fileDrop';
+import {
+  carriesFiles,
+  carriesType,
+  droppedFiles,
+  fileDropEffect,
+  guardFileDrops,
+  useFileDrop,
+} from '../fileDrop';
 import { FileDropOverlay } from '../FileDropOverlay';
 
 /** What a browser shows of a drag before the drop: the kinds, and each file's type. */
@@ -14,12 +21,14 @@ const json = () => drag('application/json');
 
 function Area({
   accepts,
+  onOver,
   onFiles,
 }: {
   accepts?: (data: DataTransfer) => boolean;
-  onFiles(files: File[]): void;
+  onOver?: Parameters<typeof useFileDrop>[0]['onOver'];
+  onFiles: Parameters<typeof useFileDrop>[0]['onFiles'];
 }) {
-  const drop = useFileDrop({ accepts, onFiles });
+  const drop = useFileDrop({ accepts, onOver, onFiles });
   return (
     <div data-testid="area" {...drop.area}>
       <button type="button">Inside</button>
@@ -61,6 +70,46 @@ describe('what a drag tells before the drop', () => {
   });
 });
 
+describe('what a drop brings', () => {
+  const file = (name: string) => new File(['x'], name);
+  const item = (directory: boolean | null) => ({
+    kind: 'file',
+    webkitGetAsEntry: () => (directory === null ? null : { isDirectory: directory }),
+  });
+
+  it('tells the folders among the files by their items, read at the drop', () => {
+    const [song, folder, other] = [file('song.mp3'), file('Recordings'), file('other.wav')];
+    const text = { kind: 'string' };
+    const { files, folders } = droppedFiles({
+      files: [song, folder, other],
+      // A file manager adds the paths as a text: it is no file of the drop.
+      items: [item(false), text, item(true), item(null)],
+    });
+    expect(files).toEqual([song, folder, other]);
+    expect([...folders]).toEqual([folder]);
+  });
+
+  it('knows no folder when the items do not say', () => {
+    const [song, folder] = [file('song.mp3'), file('Recordings')];
+    expect(droppedFiles({ files: [song, folder] }).folders.size).toBe(0);
+    // Gone already, or not as many as the files.
+    expect(droppedFiles({ files: [song, folder], items: [item(true)] }).folders.size).toBe(0);
+    expect(droppedFiles({ files: [], items: [] })).toEqual({ files: [], folders: new Set() });
+  });
+});
+
+describe('the answer to a drag of files', () => {
+  it('is a copy, or a link when the source allows no copy, and never a move', () => {
+    for (const allowed of ['copy', 'copyLink', 'copyMove', 'all', 'uninitialized', undefined])
+      expect(fileDropEffect(allowed)).toBe('copy');
+    // A drag made by a script allows nothing, and is taken as a copy.
+    expect(fileDropEffect('none')).toBe('copy');
+    expect(fileDropEffect('link')).toBe('link');
+    expect(fileDropEffect('linkMove')).toBe('link');
+    expect(fileDropEffect('move')).toBeNull();
+  });
+});
+
 describe('useFileDrop', () => {
   it('raises the overlay when files enter the area, and takes them when they are dropped', () => {
     const onFiles = vi.fn();
@@ -82,7 +131,7 @@ describe('useFileDrop', () => {
     const file = new File(['{}'], 'theme.json', { type: 'application/json' });
     const dropped = send('drop', overlay()!, { ...json(), files: [file] });
     expect(dropped.defaultPrevented).toBe(true);
-    expect(onFiles).toHaveBeenCalledExactlyOnceWith([file]);
+    expect(onFiles).toHaveBeenCalledExactlyOnceWith([file], expect.anything());
     expect(overlay()).toBeNull();
   });
 
@@ -114,7 +163,7 @@ describe('useFileDrop', () => {
     const file = new File(['{}'], 'theme.json', { type: 'application/json' });
     const dropped = send('drop', inside(), { ...json(), files: [file] });
     expect(dropped.defaultPrevented).toBe(true);
-    expect(onFiles).toHaveBeenCalledExactlyOnceWith([file]);
+    expect(onFiles).toHaveBeenCalledExactlyOnceWith([file], expect.anything());
     expect(overlay()).toBeNull();
   });
 
@@ -130,6 +179,70 @@ describe('useFileDrop', () => {
     send('dragenter', inside());
     send('drop', document.body);
     expect(overlay()).toBeNull();
+  });
+
+  it('tells where the drag is while it is over the area, and where it was let go', () => {
+    const onOver = vi.fn();
+    const onFiles = vi.fn();
+    render(<Area onOver={onOver} onFiles={onFiles} />);
+    /** `send`, at a point of the screen. */
+    const at = (type: string, target: Element, x: number, data: unknown = json()) => {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { dataTransfer: data, clientX: x, clientY: 2 * x });
+      fireEvent(target, event);
+    };
+    at('dragenter', inside(), 10);
+    at('dragover', overlay()!, 30);
+    expect(onOver.mock.calls.map(([point]) => point)).toEqual([
+      { clientX: 10, clientY: 20 },
+      { clientX: 30, clientY: 60 },
+    ]);
+    const song = new File(['x'], 'song.mp3');
+    const folder = new File([''], 'Recordings');
+    at('drop', overlay()!, 50, {
+      ...json(),
+      files: [song, folder],
+      items: [
+        { kind: 'file', webkitGetAsEntry: () => ({ isDirectory: false }) },
+        { kind: 'file', webkitGetAsEntry: () => ({ isDirectory: true }) },
+      ],
+    });
+    expect(onFiles).toHaveBeenCalledExactlyOnceWith([song, folder], {
+      clientX: 50,
+      clientY: 100,
+      folders: new Set([folder]),
+    });
+    expect(onOver).toHaveBeenCalledTimes(2);
+  });
+
+  it('hands over a drop of files that brings none: the area says so', () => {
+    const onFiles = vi.fn();
+    render(<Area onFiles={onFiles} />);
+    send('dragenter', inside());
+    expect(send('drop', overlay()!, { ...json(), files: [] }).defaultPrevented).toBe(true);
+    expect(onFiles).toHaveBeenCalledOnce();
+    expect(onFiles.mock.calls[0]![0]).toEqual([]);
+  });
+
+  it('answers with a link a source that allows no copy, and refuses one that allows only a move', () => {
+    const onFiles = vi.fn();
+    render(<Area onFiles={onFiles} />);
+    const link = send('dragenter', inside(), { ...json(), effectAllowed: 'link' });
+    expect(link.defaultPrevented).toBe(true);
+    expect(link.dataTransfer!.dropEffect).toBe('link');
+    expect(overlay()).toBeVisible();
+    send('dragleave', inside());
+    // A move asked for (a key held): the area takes nothing, and the guard refuses it.
+    const move = send('dragenter', inside(), { ...json(), effectAllowed: 'move' });
+    expect(move.defaultPrevented).toBe(false);
+    expect(overlay()).toBeNull();
+    expect(send('dragover', inside(), { ...json(), effectAllowed: 'move' }).defaultPrevented).toBe(
+      false,
+    );
+    const file = new File(['{}'], 'theme.json');
+    const dropped = send('drop', inside(), { ...json(), effectAllowed: 'move', files: [file] });
+    expect(dropped.defaultPrevented).toBe(false);
+    expect(onFiles).not.toHaveBeenCalled();
   });
 
   it('leaves alone the drags its area does not take', () => {
@@ -185,7 +298,7 @@ describe('useFileDrop', () => {
       expect(over.dataTransfer!.dropEffect).toBe('copy');
       const file = new File(['{}'], 'theme.json', { type: 'application/json' });
       expect(send('drop', body, { ...json(), files: [file] }).defaultPrevented).toBe(true);
-      expect(onFiles).toHaveBeenCalledExactlyOnceWith([file]);
+      expect(onFiles).toHaveBeenCalledExactlyOnceWith([file], expect.anything());
       expect(overlay()).toBeNull();
       // A picture dropped beside the frame's own drop zones opens nothing.
       const stray = send('dragover', body, { ...drag('image/png'), dropEffect: 'copy' });

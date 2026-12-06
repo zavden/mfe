@@ -73,6 +73,31 @@ export function placeAudio(
   return clip;
 }
 
+/** Place a source interval (`placeAudio`) as one undo step, and select the clip, brought into
+ * view. Null when it does not fit. */
+function commitAudio(
+  assetId: string,
+  sourceStart: number,
+  sourceEnd: number,
+  start: number,
+  trackId?: string,
+): AudioClip | null {
+  let id: string | null = null;
+  useProjectStore.getState().update((draft) => {
+    id = placeAudio(draft, assetId, start, sourceStart, sourceEnd, trackId)?.id ?? null;
+  });
+  const clip = useProjectStore.getState().project.audioClips.find((item) => item.id === id);
+  if (!clip) return null;
+  useUiStore.getState().select({ kind: 'clips', ids: [clip.id] });
+  if (typeof requestAnimationFrame !== 'undefined')
+    requestAnimationFrame(() =>
+      document
+        .querySelector(`[data-clip-id="${CSS.escape(clip.id)}"]`)
+        ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }),
+    );
+  return clip;
+}
+
 export function addAudioToTimeline(
   assetId: string,
   sourceStart: number,
@@ -80,26 +105,60 @@ export function addAudioToTimeline(
   start = useUiStore.getState().time,
   trackId?: string,
 ): boolean {
-  let id: string | null = null;
-  useProjectStore.getState().update((draft) => {
-    id = placeAudio(draft, assetId, start, sourceStart, sourceEnd, trackId)?.id ?? null;
-  });
-  if (id) {
-    useUiStore.getState().select({ kind: 'clips', ids: [id] });
-    if (typeof requestAnimationFrame !== 'undefined')
-      requestAnimationFrame(() =>
-        document
-          .querySelector(`[data-clip-id="${CSS.escape(id!)}"]`)
-          ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }),
-      );
-  } else
+  const placed = commitAudio(assetId, sourceStart, sourceEnd, start, trackId) !== null;
+  if (!placed)
     notify({
       kind: 'warning',
       title: 'Audio does not fit here',
       message:
         'Choose an unlocked audio track with space and a source interval that ends within 60 minutes of project time.',
     });
-  return id !== null;
+  return placed;
+}
+
+const seconds = (time: number) => `${time.toFixed(2)} s`;
+
+/** Why a clip `length` seconds long cannot start at `start` on the lane `trackId` (`placeAudio`
+ * with that lane), in words that follow "no clip was placed:"; null when it can. */
+export function laneRefusal(
+  project: Project,
+  trackId: string,
+  start: number,
+  length: number,
+): string | null {
+  const track = project.tracks.find((item) => item.id === trackId && item.kind === 'audio');
+  if (!track) return 'the track it was dropped on is gone';
+  if (track.locked) return `track “${track.name}” is locked`;
+  if (start + length > AUDIO_PROJECT_DURATION_LIMIT)
+    return `from ${seconds(start)} its ${seconds(length)} would end after 60 minutes of project time`;
+  if (Math.abs(findFreeSlot(project, trackId, start, length) - start) >= 1e-6)
+    return `track “${track.name}” has no room for its ${seconds(length)} at ${seconds(start)}`;
+  return null;
+}
+
+/** Place the whole of the recording `assetId` — at most the hour a placement holds — on the
+ * audio lane `trackId` from `start` on, as one undo step, and select it: a file dropped on that
+ * lane, once imported (`ui/audio/audioImport.ts`). Never on another lane and never shortened:
+ * when it does not fit there, a warning says why, and nothing is placed. */
+export function placeDroppedAudio(
+  assetId: string,
+  trackId: string,
+  start: number,
+): AudioClip | null {
+  const { project } = useProjectStore.getState();
+  const asset = project.audioAssets.find((item) => item.id === assetId);
+  if (!asset) return null;
+  const length = Math.min(asset.duration, AUDIO_PROJECT_DURATION_LIMIT);
+  const clip = commitAudio(assetId, 0, length, start, trackId);
+  if (!clip)
+    notify({
+      kind: 'warning',
+      title: 'Audio does not fit here',
+      message: `“${asset.name}” is in the Audio tab, but no clip was placed: ${
+        laneRefusal(project, trackId, start, length) ?? 'the track has no room for it there'
+      }.`,
+    });
+  return clip;
 }
 
 export function editAudioClip(id: string, edit: (clip: AudioClip, project: Project) => void): void {

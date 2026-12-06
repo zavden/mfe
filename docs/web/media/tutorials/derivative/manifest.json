@@ -45,7 +45,7 @@
       "scale": 1.5,
       "item": "formula",
       "theme": "dark",
-      "bytes": 72986
+      "bytes": 73262
     },
     "formula.light.webp": {
       "kind": "shot",
@@ -54,7 +54,7 @@
       "scale": 1.5,
       "item": "formula",
       "theme": "light",
-      "bytes": 77580
+      "bytes": 78060
     },
     "pairs-block-1.dark.webp": {
       "kind": "shot",
@@ -63,7 +63,7 @@
       "scale": 1.5,
       "item": "pairs-block-1",
       "theme": "dark",
-      "bytes": 90608
+      "bytes": 90486
     },
     "pairs-block-1.light.webp": {
       "kind": "shot",
@@ -72,7 +72,7 @@
       "scale": 1.5,
       "item": "pairs-block-1",
       "theme": "light",
-      "bytes": 95042
+      "bytes": 95464
     },
     "pairs-block-2.dark.webp": {
       "kind": "shot",
@@ -81,7 +81,7 @@
       "scale": 1.5,
       "item": "pairs-block-2",
       "theme": "dark",
-      "bytes": 72392
+      "bytes": 72908
     },
     "pairs-block-2.light.webp": {
       "kind": "shot",
@@ -90,7 +90,7 @@
       "scale": 1.5,
       "item": "pairs-block-2",
       "theme": "light",
-      "bytes": 75570
+      "bytes": 76136
     }
   }
 }

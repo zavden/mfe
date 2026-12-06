@@ -63,7 +63,7 @@
       "width": 1180,
       "height": 850,
       "scale": 1,
-      "bytes": 45316
+      "bytes": 45522
     },
     "editor-1.light.webp": {
       "kind": "tour-step",
@@ -72,7 +72,7 @@
       "width": 1180,
       "height": 850,
       "scale": 1,
-      "bytes": 46492
+      "bytes": 46732
     },
     "editor-2.dark.webp": {
       "kind": "tour-step",
@@ -81,7 +81,7 @@
       "width": 1180,
       "height": 850,
       "scale": 1,
-      "bytes": 59630
+      "bytes": 59874
     },
     "editor-2.light.webp": {
       "kind": "tour-step",
@@ -90,7 +90,7 @@
       "width": 1180,
       "height": 850,
       "scale": 1,
-      "bytes": 61454
+      "bytes": 61660
     },
     "editor.tour.js": {
       "kind": "tour",

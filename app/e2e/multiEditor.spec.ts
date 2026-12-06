@@ -124,7 +124,7 @@ test('the cards view shows one formula per screen; the wheel moves to the next',
   await expect(page.getByTestId('multi-cards')).toBeVisible();
 });
 
-test('a rectangle over the grid selects glyphs of every formula it touches; Ctrl adds', async ({
+test('a rectangle over the grid selects glyphs of every formula it touches; Ctrl inverts', async ({
   page,
 }) => {
   await openMultiEditor(page);
@@ -147,7 +147,8 @@ test('a rectangle over the grid selects glyphs of every formula it touches; Ctrl
   await expect(selected('multi-f1-2')).toHaveAttribute('data-selected', 'false');
   await expect(editor.getByTestId('multi-summary')).toContainText('in 2 formulas');
 
-  // Ctrl adds f1's last glyph; a colour then reaches both formulas in one step.
+  // With Ctrl, f1's last glyph, which was not selected, joins; a colour then reaches both
+  // formulas in one step.
   const d = await box('multi-f1-2');
   await page.keyboard.down('ControlOrMeta');
   await page.mouse.move(d.x + d.width + 4, d.y - 4);
@@ -157,6 +158,21 @@ test('a rectangle over the grid selects glyphs of every formula it touches; Ctrl
   await page.keyboard.up('ControlOrMeta');
   await expect(selected('multi-f1-2')).toHaveAttribute('data-selected', 'true');
   await expect(selected('multi-f0-0')).toHaveAttribute('data-selected', 'true');
+  // Ctrl inverts what the rectangle touches: the same one again takes that glyph out, the
+  // glyphs of the other formula staying, and once more brings it back.
+  const overLast = async () => {
+    await page.keyboard.down('ControlOrMeta');
+    await page.mouse.move(d.x + d.width + 4, d.y - 4);
+    await page.mouse.down();
+    await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.up('ControlOrMeta');
+  };
+  await overLast();
+  await expect(selected('multi-f1-2')).toHaveAttribute('data-selected', 'false');
+  await expect(selected('multi-f0-0')).toHaveAttribute('data-selected', 'true');
+  await overLast();
+  await expect(selected('multi-f1-2')).toHaveAttribute('data-selected', 'true');
   await page.getByTestId('multi-palette-RED').click();
   expect(Object.keys((await formula(page, 'f1')).glyphColors).sort()).toEqual(['0', '2']);
   expect((await formula(page, 'f0')).glyphColors['0']).toBe('#FC6255');

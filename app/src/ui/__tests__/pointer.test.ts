@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isDrag, isMainClick, screenPoint, trackPointer } from '../pointer';
+import { isDrag, isMainClick, releasedByLoss, screenPoint, trackPointer } from '../pointer';
 
 const pointer = (type: string, pointerId: number) =>
   Object.assign(new Event(type), { pointerId }) as PointerEvent;
@@ -20,6 +20,18 @@ describe('isDrag', () => {
     expect(kept).toEqual({ clientX: 400, clientY: 90 });
     expect(isDrag({ clientX: 400, clientY: 91 }, kept)).toBe(false);
     expect(isDrag({ clientX: 397, clientY: 90 }, kept)).toBe(true);
+  });
+});
+
+describe('releasedByLoss', () => {
+  it('is a capture lost with no button held: the click let go while the pointer moves', () => {
+    expect(releasedByLoss({ buttons: 0 })).toBe(true);
+  });
+
+  it('is not a capture lost with a button held: the pointer was taken away', () => {
+    expect(releasedByLoss({ buttons: 1 })).toBe(false);
+    expect(releasedByLoss({ buttons: 2 })).toBe(false);
+    expect(releasedByLoss({ buttons: 5 })).toBe(false);
   });
 });
 
@@ -68,5 +80,45 @@ describe('trackPointer', () => {
     expect(kept).not.toHaveBeenCalled();
     window.dispatchEvent(pointer('pointerup', 2));
     expect(kept).toHaveBeenCalledWith(expect.any(Event), false);
+  });
+
+  describe('with a target that holds the pointer', () => {
+    const lost = (pointerId: number, buttons: number) =>
+      Object.assign(new Event('lostpointercapture'), { pointerId, buttons }) as PointerEvent;
+    const tracked = () => {
+      const target = document.createElement('div');
+      document.body.append(target);
+      const move = vi.fn();
+      const end = vi.fn();
+      trackPointer(1, { move, end }, { target });
+      return { target, move, end };
+    };
+    afterEach(() => document.body.replaceChildren());
+
+    it('gives the drag up when the pointer is taken away: the capture lost, a button held', () => {
+      const { target, move, end } = tracked();
+      target.dispatchEvent(lost(2, 1)); // another pointer's
+      expect(end).not.toHaveBeenCalled();
+      target.dispatchEvent(lost(1, 1));
+      expect(end).toHaveBeenCalledTimes(1);
+      expect(end).toHaveBeenCalledWith(null, true);
+      window.dispatchEvent(pointer('pointermove', 1));
+      window.dispatchEvent(pointer('pointerup', 1));
+      expect(move).not.toHaveBeenCalled();
+      expect(end).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes on when the capture is lost with no button held: the release follows and ends it', () => {
+      const { target, move, end } = tracked();
+      // A click let go while the pointer moves: the capture goes first, a move, then the release.
+      target.dispatchEvent(lost(1, 0));
+      expect(end).not.toHaveBeenCalled();
+      window.dispatchEvent(pointer('pointermove', 1));
+      expect(move).toHaveBeenCalledTimes(1);
+      const up = pointer('pointerup', 1);
+      window.dispatchEvent(up);
+      expect(end).toHaveBeenCalledTimes(1);
+      expect(end).toHaveBeenCalledWith(up, false);
+    });
   });
 });

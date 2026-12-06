@@ -83,9 +83,26 @@ interface Spot {
   height: number;
 }
 
-/** Where the ink of every glyph of the drawing is on screen: its box and its centre. */
-const glyphSpots = (page: Page): Promise<Spot[]> =>
-  page.evaluate(() =>
+/** Wait until the drawing is drawn for the box its element has now. A layout just chosen, or a
+ * dialog made larger, gives the element another box at once, and the drawing hears of it from a
+ * `ResizeObserver`, some frames later: until then its view box is the one of the box it had, and
+ * every glyph is about to move. A view box has the proportions of the size the drawing knows
+ * (`viewBoxOf`, `ui/relations/pairView.ts`): the two agree once it has heard. */
+async function drawn(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const svg = document.querySelector('[data-testid="morph-canvas"]');
+    if (!svg) return false;
+    const [, , width = 0, height = 0] = (svg.getAttribute('viewBox') ?? '').split(' ').map(Number);
+    if (!(width > 0 && height > 0 && svg.clientWidth > 0 && svg.clientHeight > 0)) return false;
+    return Math.abs((width / height) * (svg.clientHeight / svg.clientWidth) - 1) < 0.002;
+  });
+}
+
+/** Where the ink of every glyph of the drawing is on screen, once it is drawn for the box it has:
+ * its box and its centre. */
+async function glyphSpots(page: Page): Promise<Spot[]> {
+  await drawn(page);
+  return page.evaluate(() =>
     [
       ...document.querySelectorAll<SVGGElement>(
         '[data-testid^="morph-from-glyph-"] > path, [data-testid^="morph-to-glyph-"] > path',
@@ -103,6 +120,7 @@ const glyphSpots = (page: Page): Promise<Spot[]> =>
       };
     }),
   );
+}
 
 /** The glyph the pointer aims at, as the badge with its index says: the one a click would take. */
 const aimed = (page: Page): Promise<string | null> =>
@@ -291,9 +309,11 @@ interface Rect {
   bottom: number;
 }
 
-/** The boxes on screen of the elements `selector` finds in the drawing. */
-const rects = (page: Page, selector: string): Promise<Rect[]> =>
-  page.evaluate(
+/** The boxes on screen of the elements `selector` finds in the drawing, once it is drawn for the
+ * box it has. */
+async function rects(page: Page, selector: string): Promise<Rect[]> {
+  await drawn(page);
+  return page.evaluate(
     (selector) =>
       [...document.querySelectorAll(`[data-testid="morph-canvas"] ${selector}`)].map((el) => {
         const { left, top, right, bottom } = el.getBoundingClientRect();
@@ -301,6 +321,7 @@ const rects = (page: Page, selector: string): Promise<Rect[]> =>
       }),
     selector,
   );
+}
 
 const meet = (a: Rect, b: Rect): boolean =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;

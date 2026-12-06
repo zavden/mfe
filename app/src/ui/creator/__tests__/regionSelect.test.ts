@@ -5,7 +5,6 @@ import {
   contentBox,
   contentPoint,
   regionBox,
-  regionMode,
   regionSelection,
   startsRegion,
   touches,
@@ -27,14 +26,6 @@ const cards: RegionCard[] = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, i) => ({
 }));
 
 describe('a region over the results of the search', () => {
-  it('does what the keys held at the press say: none replaces, Shift adds, Ctrl/⌘ removes', () => {
-    expect(regionMode({ shift: false, ctrl: false })).toBe('replace');
-    expect(regionMode({ shift: true, ctrl: false })).toBe('add');
-    expect(regionMode({ shift: false, ctrl: true })).toBe('remove');
-    // Both: adds, as Ctrl/⌘+Shift+click adds a range.
-    expect(regionMode({ shift: true, ctrl: true })).toBe('add');
-  });
-
   it('is the rectangle between the press and the pointer, whichever way it was dragged', () => {
     const box = { left: 5, top: 20, right: 50, bottom: 60 };
     expect(regionBox({ x: 5, y: 20 }, { x: 50, y: 60 })).toEqual(box);
@@ -61,13 +52,17 @@ describe('a region over the results of the search', () => {
     ).toEqual([]);
   });
 
-  it('Shift adds what it touches to what was selected; Ctrl/⌘ takes it out', () => {
+  it('Shift adds what it touches to what was selected; Ctrl/⌘ inverts it', () => {
     // A line down the first column, from the gap under a: c and e.
     const middle = regionBox({ x: 60, y: 95 }, { x: 60, y: 200 });
     expect(regionSelection(['z', 'c'], cards, middle, 'add')).toEqual(['z', 'c', 'e']);
-    expect(regionSelection(['z', 'a', 'c', 'e'], cards, middle, 'remove')).toEqual(['z', 'a']);
+    // The cards it touches that were selected leave; those that were not join, after the rest.
+    expect(regionSelection(['z', 'a', 'c', 'e'], cards, middle, 'toggle')).toEqual(['z', 'a']);
+    expect(regionSelection(['z', 'c'], cards, middle, 'toggle')).toEqual(['z', 'e']);
+    expect(regionSelection(['z', 'f'], cards, middle, 'toggle')).toEqual(['z', 'f', 'c', 'e']);
     // What it does not touch stays, shown or hidden.
-    expect(regionSelection(['z', 'f'], cards, middle, 'remove')).toEqual(['z', 'f']);
+    const first = regionBox({ x: 60, y: 20 }, { x: 60, y: 30 });
+    expect(regionSelection(['z', 'f'], cards, first, 'toggle')).toEqual(['z', 'f', 'a']);
   });
 
   it('keeps its corners in the content, inside the part the list shows, while it scrolls', () => {

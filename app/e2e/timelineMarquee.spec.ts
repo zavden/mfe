@@ -54,7 +54,9 @@ test.describe('timeline marquee', () => {
     expect(await canUndo(page)).toBe(false);
   });
 
-  test('Shift or Ctrl held adds the touched clips to the selection', async ({ page }) => {
+  test('Shift held adds the touched clips to the selection; Ctrl/⌘ inverts them', async ({
+    page,
+  }) => {
     await openRelationScene(page, [A, B, C]);
     await dragLane(page, { track: 't1', t: 7 }, { track: 't2', t: 3 });
     await page.mouse.up();
@@ -68,10 +70,22 @@ test.describe('timeline marquee', () => {
     await dragLane(page, { track: 't3', t: 1 }, { track: 't3', t: 6 });
     await page.mouse.up();
     expect(await selectedIds(page)).toEqual(['c']);
+    // Ctrl/⌘ inverts what the rectangle touches: b is not selected, and joins…
     await dragLane(page, { track: 't2', t: 7 }, { track: 't2', t: 1 }, 'ControlOrMeta');
     await page.mouse.up();
     await page.keyboard.up('ControlOrMeta');
     expect(await selectedIds(page)).toEqual(['c', 'b']);
+    // …and the same rectangle again, now that it is, takes it out.
+    await dragLane(page, { track: 't2', t: 7 }, { track: 't2', t: 1 }, 'ControlOrMeta');
+    expect(await selectedIds(page)).toEqual(['c']);
+    await page.mouse.up();
+    await page.keyboard.up('ControlOrMeta');
+    expect(await selectedIds(page)).toEqual(['c']);
+    // One over the two tracks: c leaves and b comes.
+    await dragLane(page, { track: 't2', t: 7 }, { track: 't3', t: 1 }, 'ControlOrMeta');
+    await page.mouse.up();
+    await page.keyboard.up('ControlOrMeta');
+    expect(await selectedIds(page)).toEqual(['b']);
   });
 
   test('Escape cancels the rectangle and brings the previous selection back', async ({ page }) => {

@@ -50,15 +50,30 @@ describe('glyph selection', () => {
     expect(clampSelection(unchanged, 5)).toBe(unchanged);
   });
 
-  it('a marquee selects what it touches, or adds it with Ctrl/⌘ or Shift', () => {
+  it('a marquee selects what it touches, or adds it with Shift', () => {
     const base = clickGlyph(NO_SELECTION, 7, plain);
-    const replaced = marqueeSelection(base, [4, 2, 3], false);
+    const replaced = marqueeSelection(base, [4, 2, 3], 'replace');
     expect(list(replaced)).toEqual([2, 3, 4]);
     expect(replaced.anchor).toBe(2); // a Shift range then starts from the first
-    const added = marqueeSelection(base, [4, 2], true);
+    const added = marqueeSelection(base, [4, 2], 'add');
     expect(list(added)).toEqual([2, 4, 7]);
     expect(added.anchor).toBe(7);
-    expect(list(marqueeSelection(base, [], false))).toEqual([]);
-    expect(list(marqueeSelection(base, [], true))).toEqual([7]);
+    expect(list(marqueeSelection(base, [], 'replace'))).toEqual([]);
+    expect(list(marqueeSelection(base, [], 'add'))).toEqual([7]);
+  });
+
+  it('a marquee with Ctrl/⌘ inverts what it touches: the selected leave, the others join', () => {
+    const base = marqueeSelection(clickGlyph(NO_SELECTION, 7, plain), [2, 3], 'add');
+    expect(list(base)).toEqual([2, 3, 7]);
+    const inverted = marqueeSelection(base, [3, 4, 5], 'toggle');
+    expect(list(inverted)).toEqual([2, 4, 5, 7]);
+    expect(inverted.anchor).toBe(7);
+    // Over selected glyphs alone it takes them out; over none it changes nothing.
+    expect(list(marqueeSelection(base, [2, 3, 7], 'toggle'))).toEqual([]);
+    expect(list(marqueeSelection(base, [], 'toggle'))).toEqual([2, 3, 7]);
+    // With nothing selected it is a plain marquee, and a range starts from its first glyph.
+    const fresh = marqueeSelection(NO_SELECTION, [5, 4], 'toggle');
+    expect(list(fresh)).toEqual([4, 5]);
+    expect(fresh.anchor).toBe(4);
   });
 });

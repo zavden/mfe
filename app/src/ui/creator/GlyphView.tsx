@@ -13,6 +13,7 @@ import type { ResolvedFormula } from '../../engine';
 import { defaultClipState, type Formula } from '../../model';
 import { glyphColor } from '../../scene';
 import { useContentSize } from '../useContentSize';
+import { keepsSelection, type RegionMode } from '../regionMode';
 import { useMarquee } from '../useMarquee';
 import { atLeastSize, drawnGlyphs, meetScale, viewBoxRect } from './glyphPaths';
 
@@ -45,7 +46,7 @@ export interface GlyphViewProps {
   /** Rectangle selection inside this view: keys are glyph indices. */
   marquee?: {
     onStart(cancel: () => void): void;
-    onChange(keys: string[], additive: boolean): void;
+    onChange(keys: string[], mode: RegionMode): void;
     onEnd?(cancelled: boolean): void;
   };
   /** Glyphs drawn faint, e.g. the ones that are not on screen when an animation block starts. */
@@ -149,7 +150,10 @@ export function GlyphView({
       viewBox={viewBox.join(' ')}
       preserveAspectRatio="xMidYMid meet"
       style={style}
-      onClick={onBackgroundClick}
+      // With Shift or Ctrl/⌘ held the click touched nothing, and changes nothing.
+      onClick={(event) => {
+        if (!keepsSelection(event)) onBackgroundClick();
+      }}
       tabIndex={-1}
       onPointerDown={(event) => {
         svgRef.current?.focus({ preventScroll: true });

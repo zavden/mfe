@@ -24,7 +24,7 @@ import { constrainMove, snapEdges, snapOffset, type Move } from './clipOps';
 import { applyTrim, trimMembers, trimRange } from './groupTrim';
 import { DRAG_THRESHOLD, isDrag, isMainClick, screenPoint, trackPointer } from '../pointer';
 import { trackProjectPointer } from '../project/trackProjectPointer';
-import { mergeMarquee } from '../preview/marquee';
+import { regionMerge, regionMode } from '../regionMode';
 import { clipsInRect, timeRect, type TimeRect } from './marquee';
 import { SNAP_DISTANCE } from './layout';
 import { nearestTick } from './ruler';
@@ -316,15 +316,16 @@ export function useTimelineGestures({ ruler, tracks }: Refs) {
   const [marquee, setMarquee] = useState<TimeRect | null>(null);
 
   /** Press on empty lane space: past the drag threshold, a rectangle that selects the clips it
-   * touches — with Shift/Ctrl/⌘ held, added to the selection, which the panel would clear
-   * otherwise (clearSelectionOnBackground). Escape cancels it and brings the selection back. */
+   * touches — with Shift held they are added to the selection, with Ctrl/⌘ inverted in it
+   * (`regionMode.ts`), and the panel does not clear it at the press as it would otherwise
+   * (clearSelectionOnBackground). Escape cancels it and brings the selection back. */
   const startMarquee = useCallback(
     (e: ReactPointerEvent) => {
       if (!isMainClick(e) || e.altKey) return;
       if ((e.target as Element).closest('.tl-clip')) return;
-      const additive = e.shiftKey || e.ctrlKey || e.metaKey;
-      if (additive) e.stopPropagation();
-      const initial = additive ? selectedClipIds() : [];
+      const mode = regionMode(e);
+      if (mode !== 'replace') e.stopPropagation();
+      const initial = mode === 'replace' ? [] : selectedClipIds();
       const top = tracks.current ? boxOf(tracks.current).top : 0;
       const press = screenPoint(e);
       const start: [number, number] = [timeAt(along(e)), across(e) - top];
@@ -349,7 +350,7 @@ export function useTimelineGestures({ ruler, tracks }: Refs) {
           );
           const rect = timeRect(start, [timeAt(along(ev)), across(ev) - top]);
           setMarquee(rect);
-          const ids = mergeMarquee(initial, clipsInRect(project, layout, rect), additive);
+          const ids = regionMerge(initial, clipsInRect(project, layout, rect), mode);
           const key = ids.join(',');
           if (key === last) return;
           last = key;

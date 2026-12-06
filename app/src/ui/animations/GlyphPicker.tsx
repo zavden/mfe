@@ -70,7 +70,7 @@ export function GlyphPicker({ clip, action, formula, life, size = 'panel' }: Gly
   const entry = useRenderStore((s) => s.entries[formula.id]);
   const background = useProjectStore((s) => s.project.meta.background);
   const [hovered, setHovered] = useState<number | null>(null);
-  /** The glyph a Shift+click range starts from; and the selection a marquee drag adds to. */
+  /** The glyph a Shift+click range starts from; and the selection a marquee drag starts from. */
   const anchor = useRef<number | null>(null);
   const marqueeBase = useRef<GlyphSelection>(NO_SELECTION);
   const owner = useRef<ProjectGesture | null>(null);
@@ -175,8 +175,8 @@ export function GlyphPicker({ clip, action, formula, life, size = 'panel' }: Gly
                 // The whole drag is one undo step.
                 owner.current = history.beginGesture(cancel);
               },
-              onChange: (keys, additive) => {
-                const next = marqueeSelection(marqueeBase.current, keys.map(Number), additive);
+              onChange: (keys, mode) => {
+                const next = marqueeSelection(marqueeBase.current, keys.map(Number), mode);
                 anchor.current = next.anchor;
                 owner.current?.run(() => commit(next.selected));
               },

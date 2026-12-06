@@ -41,8 +41,16 @@ decision of the project's owner (D82):
 - *A handle without its gesture does nothing.* After an end, a cancellation or a replacement,
   `active` is false and `run`, `update`, `end` and `cancel` are ignored: a late pointer event cannot
   write into a newer gesture, finish it or revive its own. Pointer owners also let go when the
-  capture is lost or the document replaced (`ui/pointer.ts`, `project/trackProjectPointer.ts`, the
-  preview's hooks).
+  capture is taken away or the document replaced (`ui/pointer.ts`, `project/trackProjectPointer.ts`,
+  the preview's hooks). A capture lost with no button held is not taken away: it is the release
+  itself (`releasedByLoss`, `ui/pointer.ts`). The browser takes the capture back at the first event
+  of the pointer that says no button is held, and the click of a trackpad let go while the finger
+  still moves comes so — a move without buttons, `lostpointercapture` before it, the `pointerup`
+  last, sent to whatever is under the pointer by then —, so the preview's hooks and the stage of a
+  text end the gesture at that loss as a release does: the drag is one step and stays where it was
+  let go (`e2e/previewRelease.spec.ts`). `trackPointer` leaves such a loss alone: the `pointerup`
+  that follows reaches the window, where it listens, and ends the drag as any release — a rectangle
+  of selection keeps what it took, and the click after it is still swallowed.
 - *A scoped rollback is the one refinement* (Edit path). An owner that has given back the one field
   it wrote may call `finishCancellation()` in place of `cancel()`: what else is newer — a lock, an
   amendment — stays, and so do both stacks; when that leaves the project as the gesture found it,
@@ -116,13 +124,16 @@ own view of the scene (`preview/viewStore.ts`: where it looks from and how close
 write and a shortcut, a menu or the multicamera's «Fit» can set), the open editors (formula, Edit
 together, relation, relation chain, a Morph block's pairs, export), the project library
 (`project/libraryStore`: the synced folder, its projects and whether the Projects dialog is open),
-the open Help dialog and the Animations tab. None of them is undoable.
+the open Help dialog, the Animations tab, the Creator's tab (`creator/creatorTab.ts`: files dropped
+on an audio lane show its Audio tab) and what the audio import is reading (`audio/audioImport.ts`).
+None of them is undoable.
 
 <a id="services"></a>
 What runs in the background is a set of services (`project/useAppServices.ts`, started by the
 layout). Each is a `start…()` that registers its listeners and returns the function that removes
 them: the render and attach syncs, the tracking of unsaved changes, the ownership and the collection
-of the originals, autosave, the watch on missing recordings, and *session tracking*
+of the originals, autosave, the watch on missing recordings, the queue of audio imports
+(`audio/audioImport.ts`: another project empties it), and *session tracking*
 (`project/sessionTracking.ts`), which keeps the editing sessions that live outside the project on
 their document. The preview's glyph pick, align by symbol and Edit path follow the project and the
 renders (`startGlyphPickTracking`, `startSymbolAlignTracking`, `startPathEditTracking`; Edit path

@@ -2,7 +2,9 @@ import { expect, test, type Page } from './test';
 import { glyph, openRelationScene, plain, selectClip } from './relationsHelpers';
 import { uiState } from './timelineHelpers';
 
-/* Pressing empty space clears the selection (clips, a relation or a formula). */
+/* Pressing empty space clears the selection (clips, a relation or a formula). With Shift or
+ * Ctrl/⌘ held it does not: the key says that what is touched joins the selection or leaves it,
+ * and nothing was touched. */
 const A = plain('a', 'fa', 't1', 0, 6);
 const B = plain('b', 'fb', 't2', 2, 8);
 
@@ -55,6 +57,39 @@ test.describe('clicking empty space deselects', () => {
 
     await item.click();
     await page.getByTestId('track-lane-t3').click({ position: { x: 900, y: 10 } });
+    expect(await selection(page)).toBe('none');
+  });
+
+  test('with Shift or Ctrl/⌘ held, a click on empty space keeps the selection', async ({
+    page,
+  }) => {
+    await openRelationScene(page, [A, B]);
+    const list = (await page.getByTestId('formula-list').boundingBox())!;
+    const panel = (await page.getByTestId('panel-creator').boundingBox())!;
+    const below = {
+      x: list.x + 40,
+      y: Math.min(panel.y + panel.height - 10, list.y + list.height + 30),
+    };
+    // The Creator: under the last row of the list.
+    await page.getByTestId('formula-item').first().click();
+    for (const key of ['ControlOrMeta', 'Shift'] as const) {
+      await page.keyboard.down(key);
+      await page.mouse.click(below.x, below.y);
+      await page.keyboard.up(key);
+      expect(await selection(page)).toBe('formula');
+    }
+    await page.mouse.click(below.x, below.y);
+    expect(await selection(page)).toBe('none');
+    // The timeline: its toolbar, and an empty lane.
+    await selectClip(page, 'a');
+    for (const key of ['ControlOrMeta', 'Shift'] as const) {
+      await page.keyboard.down(key);
+      await emptyToolbar(page);
+      await page.getByTestId('track-lane-t3').click({ position: { x: 900, y: 10 } });
+      await page.keyboard.up(key);
+      expect(await selection(page)).toBe('clips');
+    }
+    await emptyToolbar(page);
     expect(await selection(page)).toBe('none');
   });
 

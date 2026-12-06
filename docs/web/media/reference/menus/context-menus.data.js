@@ -6907,12 +6907,12 @@
     },
     {
       "id": "relation-editor-glyph",
-      "label": "Pair 3",
+      "label": "Pair 1",
       "testId": "rel-style-menu",
       "entries": [
         {
           "type": "header",
-          "label": "2 → 2"
+          "label": "a → a"
         },
         {
           "type": "item",

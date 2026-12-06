@@ -32,8 +32,22 @@ export function isMainClick(event: { button: number; ctrlKey: boolean }): boolea
   return event.button === 0 && !(event.ctrlKey && isMac());
 }
 
+/** Whether a pointer capture that was lost (`lostpointercapture`) is the button being let go, not
+ * the pointer being taken away. The browser takes the capture back as soon as an event of the
+ * pointer says that no button is held, and the click of a trackpad let go while the finger still
+ * moves reaches the page that way: a move without buttons, the capture lost before it, and only
+ * then the `pointerup` — which goes to whatever is under the pointer by then. So a capture lost
+ * with no button held ends a gesture as a release does, where the pointer is; with a button held,
+ * something took the pointer away, and the gesture is given up. */
+export function releasedByLoss(event: { buttons: number }): boolean {
+  return event.buttons === 0;
+}
+
 /** Follows one pointer on `window` until the drag ends; Escape cancels it unless `escape` is
- * false (then the key is left to whoever else listens, a dialog for instance). */
+ * false (then the key is left to whoever else listens, a dialog for instance). With a `target`,
+ * the drag is given up when that element leaves the document or has the pointer taken away from
+ * it; a capture it loses with no button held is the release on its way (`releasedByLoss`), and the
+ * `pointerup` that follows — the window hears it wherever the pointer is — ends the drag. */
 export function trackPointer(
   pointerId: number,
   handlers: {
@@ -78,7 +92,9 @@ export function trackPointer(
     observer?.disconnect();
   };
   const onLost = (e: Event) => {
-    if (e.target === target && (e as PointerEvent).pointerId === pointerId) finish(null, true);
+    const lost = e as PointerEvent;
+    if (e.target !== target || lost.pointerId !== pointerId || releasedByLoss(lost)) return;
+    finish(null, true);
   };
   const observer = target
     ? new MutationObserver(() => {

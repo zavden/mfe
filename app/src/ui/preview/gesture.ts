@@ -12,6 +12,7 @@ import { patchKeyframe, type KeyframeRef } from '../../scene';
 import { partEditOf, previewEdit, type TransformEditTarget } from '../animations/transformEdit';
 import type { Box } from '../../geom';
 import type { ScreenPoint } from '../pointer';
+import type { RegionMode } from '../regionMode';
 import { round6 } from '../time';
 import type { GlyphPick, PickRevision } from './glyphPick';
 import type { DragSnap } from './dragSnap';
@@ -22,13 +23,15 @@ export type Gesture =
   | { kind: 'pan'; start: Vec2; camera: Camera }
   | {
       /** Pressed on empty space: a marquee after DRAG_THRESHOLD px, else a click that clears the
-       * selection on release (unless `additive`). */
+       * selection on release (unless a key was held: `mode` is not `replace`). */
       kind: 'marquee-press';
       startPixel: ScreenPoint;
       startScene: Vec2;
-      /** Ctrl/⌘ or Shift was held: the rectangle adds to the selection instead of replacing it. */
-      additive: boolean;
-      /** The selection at the press: what an additive rectangle adds to, and what Esc restores. */
+      /** What the rectangle does with what it touches, by the keys held at the press: Shift adds
+       * it to the selection, Ctrl/⌘ inverts it, none replaces the selection (`regionMode.ts`). */
+      mode: RegionMode;
+      /** The selection at the press: what the rectangle adds to or inverts, and what Esc
+       * restores. */
       restore: Selection;
       /** The objects do not answer the pointer (`pointerReach.ts`): no rectangle grows from the
        * press, which is a click that clears the selection or nothing. */
@@ -38,9 +41,9 @@ export type Gesture =
       /** The selection rectangle being drawn; the selection follows it live. */
       kind: 'marquee';
       startScene: Vec2;
-      additive: boolean;
+      mode: RegionMode;
       restore: Selection;
-      /** The clips `restore` highlights (what the rectangle adds to). */
+      /** The clips `restore` highlights (what the rectangle adds to, or inverts). */
       initial: ClipId[];
       cancelled: boolean;
     }

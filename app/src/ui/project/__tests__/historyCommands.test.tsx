@@ -57,8 +57,8 @@ function key(key: string, shiftKey = false, target: EventTarget = document.body)
   return event;
 }
 
-function pointer(type: string, x: number, target: EventTarget = window) {
-  const event = new MouseEvent(type, { clientX: x, clientY: 10, bubbles: true });
+function pointer(type: string, x: number, target: EventTarget = window, buttons = 0) {
+  const event = new MouseEvent(type, { clientX: x, clientY: 10, bubbles: true, buttons });
   Object.defineProperty(event, 'pointerId', { value: 1 });
   act(() => {
     target.dispatchEvent(event);
@@ -96,7 +96,9 @@ describe('real history commands', () => {
       expect(useProjectStore.getState().project.clips[0]!.start).toBe(1);
       if (reason === 'Escape') fireEvent.keyDown(document, { key: 'Escape' });
       else if (reason === 'pointercancel') pointer('pointercancel', 100);
-      else if (reason === 'lostpointercapture') pointer('lostpointercapture', 100, host);
+      // The pointer taken away, its button still held: a capture lost with none held is the
+      // release on its way, which ends the drag as any release (`releasedByLoss`).
+      else if (reason === 'lostpointercapture') pointer('lostpointercapture', 100, host, 1);
       else if (reason === 'remove')
         await act(async () => {
           host.remove();

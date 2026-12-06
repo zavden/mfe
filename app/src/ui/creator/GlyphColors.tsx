@@ -82,7 +82,7 @@ export function GlyphColors({
   const [hovered, setHovered] = useState<number | null>(null);
   /** The right-click menu of the selection (colour, hide, show), at a screen position. */
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  // Dragging a rectangle over the view selects the glyphs it touches (Ctrl/⌘, Shift: adds).
+  // Dragging a rectangle over the view selects the glyphs it touches (Shift adds, Ctrl/⌘ inverts).
   const marqueeBase = useRef<GlyphSelection>(NO_SELECTION);
   const selection = clampSelection(rawSelection, count);
   const selected = [...selection.selected].sort((a, b) => a - b);
@@ -149,8 +149,8 @@ export function GlyphColors({
             marqueeBase.current = selection;
             setHovered(null);
           },
-          onChange: (keys, additive) =>
-            setSelection(marqueeSelection(marqueeBase.current, keys.map(Number), additive)),
+          onChange: (keys, mode) =>
+            setSelection(marqueeSelection(marqueeBase.current, keys.map(Number), mode)),
         }}
       />
 
@@ -220,7 +220,7 @@ export function GlyphColors({
         <span className="glyph-selection-label" data-testid="glyph-selection">
           {selected.length === 0
             ? keysText(
-                'Click glyphs or drag a box over them to colour or hide them (Shift: range, Ctrl/⌘: toggle or add)',
+                'Click glyphs or drag a box over them to colour or hide them (Shift: range, or adds a box; Ctrl/⌘: toggle)',
               )
             : `${selected.length} selected: ${selected.join(', ')}`}
         </span>

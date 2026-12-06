@@ -52,6 +52,7 @@ import { atLeastSize, drawnGlyphs, type DrawnGlyph } from '../creator/glyphPaths
 import { scrollPans, zoomFactor } from '../pinch';
 import { isMac, keyHint, keysText } from '../platform';
 import { isDrag, isMainClick, screenPoint, trackPointer } from '../pointer';
+import { keepsSelection, type RegionMode } from '../regionMode';
 import { turnSymbolReach, usePreferences } from '../preferences';
 import { Icon } from '../timeline/icons';
 import { useContentSize } from '../useContentSize';
@@ -128,11 +129,11 @@ export interface GlyphLinkCanvasProps {
   pairIssues: ReadonlyMap<number, Severity>;
   onGlyph(side: 'from' | 'to', glyph: number, event: MouseEvent): void;
   onBackground(): void;
-  /** A rectangle drag (marquee) started: the selection it may add to is the current one. */
+  /** A rectangle drag (marquee) started: the selection it starts from is the current one. */
   onMarqueeStart(): void;
-  /** The source and target glyphs the marquee touches now; `additive`: Ctrl/⌘ or Shift was
-   * held at the press. */
-  onMarquee(from: number[], to: number[], additive: boolean): void;
+  /** The source and target glyphs the marquee touches now, and what the keys held at the press
+   * make of them (`regionMode.ts`): the selection, added to it (Shift), inverted in it (Ctrl/⌘). */
+  onMarquee(from: number[], to: number[], mode: RegionMode): void;
   /** A right-click on a glyph, or on the background (null). The browser's menu is prevented. */
   onContextMenu(target: { side: 'from' | 'to'; index: number } | null, event: MouseEvent): void;
   /** The drawing was pressed, anywhere on it and with any button, before what the press does. */
@@ -677,10 +678,10 @@ export function GlyphLinkCanvas(props: GlyphLinkCanvasProps) {
       aimAt(null);
       props.onMarqueeStart();
     },
-    onChange: (keys, additive) => {
+    onChange: (keys, mode) => {
       const side = (which: 'from' | 'to') =>
         keys.filter((k) => k.startsWith(`${which}:`)).map((k) => Number(k.slice(which.length + 1)));
-      props.onMarquee(side('from'), side('to'), additive);
+      props.onMarquee(side('from'), side('to'), mode);
     },
   });
 
@@ -883,7 +884,8 @@ export function GlyphLinkCanvas(props: GlyphLinkCanvasProps) {
         onClick={(event) => {
           const glyph = glyphClicked(event);
           if (glyph) props.onGlyph(glyph.side, glyph.index, event);
-          else props.onBackground();
+          // With Shift or Ctrl/⌘ held the click touched nothing, and changes nothing.
+          else if (!keepsSelection(event)) props.onBackground();
         }}
         onPointerDown={(event) => {
           props.onPress?.();

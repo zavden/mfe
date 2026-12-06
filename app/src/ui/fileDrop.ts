@@ -5,8 +5,13 @@
  * tab.
  *
  * Until the drop a browser tells only that files are dragged and the type of each one, never a
- * name or a content, so what an area accepts is decided on that. */
+ * name or a content, so what an area accepts is decided on that.
+ *
+ * An area that is not covered by an overlay draws its own sign while `over` (an audio lane of the
+ * timeline marks the time the drop is at, `onOver`): what it draws lets the pointer through, so
+ * that the drag never enters it. */
 import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'react';
+import type { ScreenPoint } from './pointer';
 
 /** What a drag shows of itself before the drop. */
 interface DraggedData {
@@ -23,6 +28,42 @@ export function carriesFiles(data: DraggedData | null | undefined): boolean {
  * empty, and a browser may hide the list during the drag: neither is a file of the type. */
 export function carriesType(data: DraggedData, type: string): boolean {
   return Array.from(data.items ?? []).some((item) => item.kind === 'file' && item.type === type);
+}
+
+/** What an area answers a drag of files with, by the operations its source allows
+ * (`effectAllowed`): a copy, the one thing the app does with a file, or a link when the source
+ * allows links and no copy (a key held that asks for one); a source does nothing to a file it was
+ * told was copied or linked. Never a move: a target that says it moved a file can make the source
+ * delete it (OLE on Windows, XDND). A source that allows only a move is refused (null), as a
+ * browser refuses an answer the source does not allow. A drag made by a script allows `none`, and
+ * one a browser says nothing about `uninitialized`: both get a copy. */
+export function fileDropEffect(allowed: string | undefined): 'copy' | 'link' | null {
+  if (allowed === 'move') return null;
+  return allowed === 'link' || allowed === 'linkMove' ? 'link' : 'copy';
+}
+
+/** What a drop shows of itself: its files, and its items while the drop is delivered. */
+interface DroppedData {
+  readonly files: ArrayLike<File>;
+  readonly items?: ArrayLike<{
+    readonly kind: string;
+    webkitGetAsEntry?(): { readonly isDirectory: boolean } | null;
+  }>;
+}
+
+/** The files of a drop, in the order the browser gives them, and those of them that are folders:
+ * a folder comes as a file that cannot be read, and only its item tells it, during the drop (the
+ * items are emptied once it is over). A browser lists the items of the files as it lists the
+ * files; one that does not say leaves the folders unknown. */
+export function droppedFiles(data: DroppedData): { files: File[]; folders: ReadonlySet<File> } {
+  const files = Array.from(data.files);
+  const items = Array.from(data.items ?? []).filter((item) => item.kind === 'file');
+  const folders = new Set(
+    items.length === files.length
+      ? files.filter((_, index) => items[index]!.webkitGetAsEntry?.()?.isDirectory)
+      : [],
+  );
+  return { files, folders };
 }
 
 type Listening = Pick<Document, 'addEventListener' | 'removeEventListener'>;
@@ -52,7 +93,17 @@ export function guardFileDrops(target: Listening = window): () => void {
 interface FileDropOptions {
   /** Which drags of files the area takes (default: all of them). */
   accepts?(data: DataTransfer): boolean;
-  onFiles(files: File[]): void;
+  /** A drag the area takes is over it, at `point` of the screen: as it enters, and at each move. */
+  onOver?(point: ScreenPoint): void;
+  /** The files dropped, and where (the point of the screen they were let go at, and which of
+   * them are folders: `droppedFiles`). A drop of files may bring none: a browser is given no file
+   * for one that is not on the disk (a Mac's file promise, a file of a compressed folder in
+   * Windows). */
+  onFiles(files: File[], drop: FilesDropped): void;
+}
+
+export interface FilesDropped extends ScreenPoint {
+  folders: ReadonlySet<File>;
 }
 
 export interface FileDrop {
@@ -73,7 +124,7 @@ export interface FileDrop {
 }
 
 /** A drag event of React or of a document, as far as the area reads it. */
-interface DragLike {
+interface DragLike extends ScreenPoint {
   readonly target: EventTarget | null;
   readonly dataTransfer: DataTransfer | null;
   preventDefault(): void;
@@ -98,14 +149,20 @@ export function useFileDrop(options: FileDropOptions): FileDrop {
 
   const taken = (event: DragLike): DataTransfer | null => {
     const data = event.dataTransfer;
-    return data && carriesFiles(data) && (latest.current.accepts?.(data) ?? true) ? data : null;
+    return data &&
+      carriesFiles(data) &&
+      fileDropEffect(data.effectAllowed) &&
+      (latest.current.accepts?.(data) ?? true)
+      ? data
+      : null;
   };
   /** Say yes to the drag: on entering too, so that a drop may follow with no move in between. */
   const accept = (event: DragLike): boolean => {
     const data = taken(event);
     if (!data) return false;
     event.preventDefault();
-    data.dropEffect = 'copy';
+    data.dropEffect = fileDropEffect(data.effectAllowed)!;
+    latest.current.onOver?.({ clientX: event.clientX, clientY: event.clientY });
     return true;
   };
   const onEnter = (event: DragLike) => {
@@ -121,7 +178,8 @@ export function useFileDrop(options: FileDropOptions): FileDrop {
     if (!data) return;
     event.preventDefault();
     lower();
-    latest.current.onFiles([...data.files]);
+    const { files, folders } = droppedFiles(data);
+    latest.current.onFiles(files, { clientX: event.clientX, clientY: event.clientY, folders });
   };
 
   // What is left of an overlay once no drag is under way (the browser did not say the drag left:

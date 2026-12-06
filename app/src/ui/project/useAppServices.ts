@@ -6,11 +6,11 @@
  * order), the word a clip that starts empty gets when an edit leaves it with nothing to show
  * (startsEmptyNotice.ts), unsaved-changes tracking, the ownership of the project's originals,
  * autosave, the collection of originals nothing needs any more, the watch on recordings whose
- * original is missing, the project library synced before, the templates kept in that folder
- * (templatesFolder.ts), the word on what a browser without access to files cannot do
- * (fileAccess.ts), the window title, the global keyboard shortcuts, the menu key where the
- * browser has none (contextMenuKey.ts) and the Control key, which tells a pinch of the trackpad
- * from a wheel (pinch.ts).
+ * original is missing, the queue of audio imports (another project drops it, audioImport.ts), the
+ * project library synced before, the templates kept in that folder (templatesFolder.ts), the word
+ * on what a browser without access to files cannot do (fileAccess.ts), the window title, the
+ * global keyboard shortcuts, the menu key where the browser has none (contextMenuKey.ts) and the
+ * Control key, which tells a pinch of the trackpad from a wheel (pinch.ts).
  *
  * A service that listens is a `start…(): () => void` whose result stops it, run from an effect.
  * No module listens to a store by being imported: a listener that nothing can stop outlives a hot
@@ -26,6 +26,7 @@ import {
 import { startStartsEmptyNotice } from '../animations/startsEmptyNotice';
 import { startSlideGuard } from '../slides/slideGuard';
 import { startMissingMedia } from '../audio/missingMedia';
+import { startAudioImport } from '../audio/audioImport';
 import { startContextMenuKey } from '../contextMenuKey';
 import { startControlKey } from '../pinch';
 import { startTemplatesFolder } from '../creator/templates/templatesFolder';
@@ -55,6 +56,7 @@ export function useAppServices(): void {
   useEffect(() => startAutosave(), []);
   useEffect(() => startMediaCollection(), []);
   useEffect(() => startMissingMedia(), []);
+  useEffect(() => startAudioImport(), []);
   useEffect(() => {
     void restoreLibrary();
   }, []);

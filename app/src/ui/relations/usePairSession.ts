@@ -34,6 +34,7 @@ import {
   type Sides,
 } from './pairSession';
 import { joinPairs, splitPair } from './pairShare';
+import type { RegionMode } from '../regionMode';
 import {
   clearPairsPath,
   marqueeSides,
@@ -147,7 +148,7 @@ export interface PairSession {
     onGlyph(side: PairSide, glyph: number, event: MouseEvent): void;
     onBackground(): void;
     onMarqueeStart(): void;
-    onMarquee(from: number[], to: number[], additive: boolean): void;
+    onMarquee(from: number[], to: number[], mode: RegionMode): void;
     onContextMenu(target: SideGlyph | null, event: MouseEvent): void;
     onHoverGlyph(glyph: SideGlyph | null): void;
     onBadgeClick(index: number, anchor: DOMRect): void;
@@ -451,8 +452,8 @@ export function usePairSession<H extends PairHolder>(options: PairSessionOptions
         marqueeBase.current = live.current.selection;
         setMessage(null);
       },
-      onMarquee: (from, to, additive) =>
-        setSelection(marqueeSides(marqueeBase.current, { from, to }, additive)),
+      onMarquee: (from, to, mode) =>
+        setSelection(marqueeSides(marqueeBase.current, { from, to }, mode)),
       onContextMenu: openContextMenu,
       onHoverGlyph: setHoverGlyph,
       onBadgeClick: (index, anchor) =>

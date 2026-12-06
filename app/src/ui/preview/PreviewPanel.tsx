@@ -3,7 +3,7 @@
  * The evaluator (scene/) turns project + renders + time into drawables; the renderer (render/)
  * paints them. This panel adds the editor interaction: click to select a clip (Ctrl/⌘+click or
  * Shift+click adds it to the selection or takes it out; a drag on empty space draws a selection
- * rectangle that selects the clips it touches, adding to the selection with those keys), hover to
+ * rectangle that selects the clips it touches: Shift adds them, Ctrl/⌘ inverts them), hover to
  * highlight a glyph, drag to move the selected clips (a keyframe edit at the playhead; the dragged
  * box snaps to the edges and centres of the other clips and of the frame, with guide lines, and
  * to the grid when it is shown — Ctrl/⌘ held suspends both; Alt pressed during the drag holds it

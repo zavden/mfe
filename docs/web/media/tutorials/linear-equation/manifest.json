@@ -117,7 +117,7 @@
       "scale": 1.5,
       "item": "relation-1",
       "theme": "dark",
-      "bytes": 89368
+      "bytes": 89802
     },
     "relation-1.light.webp": {
       "kind": "shot",
@@ -126,7 +126,7 @@
       "scale": 1.5,
       "item": "relation-1",
       "theme": "light",
-      "bytes": 93940
+      "bytes": 94138
     },
     "relation-4.dark.webp": {
       "kind": "shot",
@@ -135,7 +135,7 @@
       "scale": 1.5,
       "item": "relation-4",
       "theme": "dark",
-      "bytes": 63824
+      "bytes": 64120
     },
     "relation-4.light.webp": {
       "kind": "shot",
@@ -144,7 +144,7 @@
       "scale": 1.5,
       "item": "relation-4",
       "theme": "light",
-      "bytes": 66378
+      "bytes": 66786
     }
   }
 }

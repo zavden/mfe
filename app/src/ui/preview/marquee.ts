@@ -1,6 +1,7 @@
-/* The preview's selection rectangle (marquee): the rectangle a drag on the background spans, the
- * clips whose full formula boxes it touches, and the selection that results while it runs. Pure:
- * scene units (y up), no DOM, no stores. */
+/* The preview's selection rectangle (marquee): the rectangle a drag on the background spans and
+ * the clips whose full formula boxes it touches. What the selection becomes of them, by the keys
+ * held at the press, is every rectangle's rule (`../regionMode.ts`). Pure: scene units (y up), no
+ * DOM, no stores. */
 import type { Box, Vec2 } from '../../geom';
 import type { ClipId } from '../../model';
 
@@ -27,15 +28,4 @@ export function clipsTouching(boxes: ReadonlyMap<ClipId, Box>, rect: Box): ClipI
   const touched: ClipId[] = [];
   for (const [id, box] of boxes) if (touches(box, rect)) touched.push(id);
   return touched;
-}
-
-/** The selection while a marquee runs: with `additive` (Ctrl/⌘ or Shift held at the press) the
- * clips selected before the drag plus the touched ones, in that order and without duplicates;
- * otherwise the touched ones alone. */
-export function mergeMarquee(
-  initial: readonly ClipId[],
-  touched: readonly ClipId[],
-  additive: boolean,
-): ClipId[] {
-  return [...new Set(additive ? [...initial, ...touched] : touched)];
 }

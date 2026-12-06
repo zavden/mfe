@@ -40,28 +40,50 @@ be overtaken by a later history change. An owner has no expiry of its own: the c
 below releases the owners of pages that are gone.
 
 `importAudioOriginal` accepts an audio-inspection callback and returns metadata plus a durable
-import lease. The Creator commits metadata only after that succeeds, then awaits
+import lease. The import commits metadata only after that succeeds, then awaits
 `ui/project/mediaOwnership.ts` before releasing the import lease. Its history owner covers the
 current project, both temporal stacks and a gesture's cancellation baseline. Synchronization is
 serialized, so a delayed old set cannot replace a newer one. The same handoff applies to package
 Open, and a failure retains the import owner. A long import cannot replace a document whose session
-changed while it was running. The Audio tab (`ui/creator/AudioTab.tsx`) imports the files of its
-picker and the files dropped on it (`useFileDrop`; any drag of files, since a browser may not tell a
-file's type before the drop: what is not audio is refused by name once dropped) one after another:
-files given while an import is under way wait for their turn, and Cancel or another document drops
-the ones still waiting. A file whose content the project has adds nothing: it repairs a missing
-original, or a notice names the recording it already is. A file whose name another recording has
-(`creator/audioNames.ts`) is stored and then asks for a name of its own, in a dialog that asks for
-one line of text (`promptDialog` in `ui/project/dialogStore.ts`: the field starts selected, and its
-button and Enter wait for a text that passes the caller's check); declined, its import lease is
-discarded and nothing of it is kept. Missing originals remain represented by their metadata and are
-reported for repair instead of being silently removed. The history owner is written only when its
-set of hashes changes: most edits leave it as it was, and a drag sends one per frame. A project's
-metadata outlives its originals, so the owner holds the ones that are stored (`pinAvailable`). The
-same file imported again brings an original back without changing the project, and the store can be
-emptied under an open page: a hand-over (`syncCurrentMediaOwnership`) therefore always writes the
-owner, whatever it held. `onMediaArrival` tells the autosave, which pins its recovery owner anew at
-its next write.
+changed while it was running.
+
+Recordings come in through one queue for the whole app (`ui/audio/audioImport.ts`,
+`importAudioFiles`): the files of the Audio tab's picker, the files dropped on that tab and the
+files dropped on an unlocked audio lane of the timeline wait their turn in it, in the order given,
+and are read one after another, whatever tab the Creator shows. The Audio tab
+(`ui/creator/AudioTab.tsx`) draws its status and its Cancel (`useAudioImport`). Cancel drops the
+file being read and the ones that wait, and so does another project (`startAudioImport`, a service);
+each file also carries the `currentDocumentCheck()` of the document it was given for, so that
+nothing of it is written into another. A drop is taken on `'Files'` alone (`useFileDrop`): before
+the drop a system names a file's type its own way, or not at all, so what is not audio is refused by
+name once dropped. A folder dropped with the files is said to be one and skipped, the files after it
+going on (`droppedFiles` tells it during the drop), and a drop that brings no file at all, a file
+promise or a virtual file, says so (`importDroppedAudio`). A file whose content the project has adds
+no second recording: it repairs a missing original, or a notice names the recording it already is. A
+file whose name another recording has (`creator/audioNames.ts`) is stored and then asks for a name
+of its own, in a dialog that asks for one line of text (`promptDialog` in
+`ui/project/dialogStore.ts`: the field starts selected, and its button and Enter wait for a text
+that passes the caller's check); declined, its import lease is discarded and nothing of it is kept.
+
+A file dropped on an audio lane (`ui/timeline/TrackLane.tsx`, which marks the time under the pointer
+while files are over it) comes with that lane and that time: `dropTime`, the rule of a source
+interval dragged from the Audio tab (through `along`, so the vertical timeline too; not snapped).
+Once its recording is in, one undo step, a clip of the whole of it, at most the hour a placement
+holds, is placed there by `placeDroppedAudio` (`ui/timeline/audioCommands.ts`), a second step, and
+the next file of the drop starts where that clip ends; a file that adds no clip leaves its place to
+the next one. A known file places the recording the project has, with no notice: the clip says it. A
+clip that does not fit there is not placed, on that lane or any other, and never shortened: the
+recording stays and a warning says why (`laneRefusal`: the lane is gone, locked or taken there, or
+the clip would end past the hour). For a lane drop the Creator shows its Audio tab when it is open
+(`creator/creatorTab.ts` keeps the tab in a store for that; a folded Creator stays folded).
+
+Missing originals remain represented by their metadata and are reported for repair instead of being
+silently removed. The history owner is written only when its set of hashes changes: most edits leave
+it as it was, and a drag sends one per frame. A project's metadata outlives its originals, so the
+owner holds the ones that are stored (`pinAvailable`). The same file imported again brings an
+original back without changing the project, and the store can be emptied under an open page: a
+hand-over (`syncCurrentMediaOwnership`) therefore always writes the owner, whatever it held.
+`onMediaArrival` tells the autosave, which pins its recovery owner anew at its next write.
 
 Failed or abandoned imports release their temporary owner and collect only hashes touched by that
 import, checking all remaining owners atomically. Another tab's source and unrelated unowned bytes

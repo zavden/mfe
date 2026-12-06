@@ -172,8 +172,8 @@ test.describe('morph pair editor', () => {
     await openEditor(page, 'm1');
     await expect(page.getByTestId('morph-editor').locator('.rel-hint').first()).toContainText(
       onSystem(
-        'Shift-click, or drag a box over glyphs (Shift or Ctrl/⌘: add), to select several',
-        '⇧-click, or drag a box over glyphs (⇧ or ⌘: add), to select several',
+        'Shift-click, or drag a box over glyphs (Shift: add, Ctrl/⌘: toggle), to select several',
+        '⇧-click, or drag a box over glyphs (⇧: add, ⌘: toggle), to select several',
       ),
     );
     const selected = () =>

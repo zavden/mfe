@@ -1,6 +1,6 @@
 /* The timeline's selection rectangle: a drag on empty lane space spans a rectangle in time (s)
  * and rows (px from the top of the tracks area), and the clips it touches get selected
- * (`preview/marquee.ts` has the rule that adds them to a selection with Shift/Ctrl). Pure. */
+ * (`ui/regionMode.ts` has what Shift and Ctrl/⌘ make of them: added, or inverted). Pure. */
 import type { ClipId, Project } from '../../model';
 import type { TracksLayout } from './trackLayout';
 import { timelineClips } from './timelineClips';

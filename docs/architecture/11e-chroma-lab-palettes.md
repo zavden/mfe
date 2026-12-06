@@ -66,6 +66,17 @@ export-before-close reminder avoids promising child persistence the parent canno
 keeps its own state in `localStorage` under `chromalab-v1` and `chroma-manim-studio-v1`; the editor
 never reads or writes those keys.
 
+`useFileDrop` takes files in two more places, the Creator's Audio tab and each unlocked audio lane
+of the timeline ([§11, media](11f-media-audio.md)), on `'Files'` alone. A lane has no overlay: it
+draws its own sign, which lets the pointer through so that the drag never enters it, and marks the
+time under the pointer, which the hook gives at each move (`onOver`) and at the drop. The drop gives
+the files with the ones of them that are folders (`droppedFiles`: only a drop's items tell a folder,
+and they are emptied once it is over). Every area answers a drag with `fileDropEffect`: a copy, or a
+link when the source allows links and no copy, never a move, which can make the source delete its
+file (OLE, XDND); a drag that allows only a move is left to the guard, which refuses it. Chrome
+reports what the source allows as `effectAllowed` (the DevTools protocol's `dragOperationsMask`
+arrives there as it is), and refuses a drop whose answer the source does not allow.
+
 Chroma Lab is the editor's own color studio: an extension of Manim Formula Editor that lives in a
 repository of its own, comes inside every build as the pinned copy, and is optional to use (a
 palette can be made and edited in Editor palettes without it). The **host bridge** is the one live

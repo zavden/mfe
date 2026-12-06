@@ -3,7 +3,7 @@ import { canUndo, selectionOf } from './helpers';
 import { clickScene, openTwoApart, pressAndMove, scenePoint } from './previewHelpers';
 
 /* The selection rectangle (marquee) of the preview: a drag on empty space selects the clips whose
- * box it touches, live; Ctrl/⌘ or Shift adds them to the selection; Esc cancels. */
+ * box it touches, live; Shift adds them to the selection, Ctrl/⌘ inverts them; Esc cancels. */
 
 const frame = (page: Page) => page.getByTestId('preview-frame');
 
@@ -35,7 +35,9 @@ test.describe('Preview marquee', () => {
     expect(await canUndo(page)).toBe(false);
   });
 
-  test('Shift or Ctrl held adds the touched clips to the selection', async ({ page }) => {
+  test('Shift held adds the touched clips to the selection; Ctrl/⌘ inverts them', async ({
+    page,
+  }) => {
     await openTwoApart(page);
     await clickScene(page, [3, 0]);
     expect(await ids(page)).toEqual(['cb']);
@@ -46,6 +48,23 @@ test.describe('Preview marquee', () => {
     // A rectangle over nothing, with Ctrl, keeps the selection; without, it clears it (drawn
     // low in the frame: the action bar of a multiple selection sits in the top-left corner).
     await pressAndMove(page, [0, -3.5], [1, -2.5], 'ControlOrMeta');
+    await page.mouse.up();
+    await page.keyboard.up('ControlOrMeta');
+    expect(await ids(page)).toEqual(['cb', 'ca']);
+    // Ctrl/⌘ inverts what the rectangle touches: alpha is selected, and leaves…
+    await pressAndMove(page, [-5, 1.5], [-1.5, -1.5], 'ControlOrMeta');
+    expect(await ids(page)).toEqual(['cb']);
+    // …while it is held, a rectangle that shrinks off it gives it back as it was…
+    const back = await scenePoint(page, [-4.9, 1.4]);
+    await page.mouse.move(back.x, back.y, { steps: 4 });
+    expect(await ids(page)).toEqual(['cb', 'ca']);
+    const over = await scenePoint(page, [-1.5, -1.5]);
+    await page.mouse.move(over.x, over.y, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.up('ControlOrMeta');
+    expect(await ids(page)).toEqual(['cb']);
+    // …and the same rectangle again, now that alpha is not selected, brings it in.
+    await pressAndMove(page, [-5, 1.5], [-1.5, -1.5], 'ControlOrMeta');
     await page.mouse.up();
     await page.keyboard.up('ControlOrMeta');
     expect(await ids(page)).toEqual(['cb', 'ca']);

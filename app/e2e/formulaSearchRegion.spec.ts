@@ -4,8 +4,9 @@ import { openWithProject, readExample, selectionOf } from './helpers';
 
 /* A region over the results of the search of formulas (D155): a rectangle dragged from their empty
  * space selects the cards it touches — with no key it replaces the selection, with Shift it adds,
- * with Ctrl/⌘ it takes out —, the cards keep their own click and drag, the rectangle stays on its
- * cards while the list scrolls under the drag, and Escape gives the selection back. */
+ * with Ctrl/⌘ it inverts what it touches (a selected card leaves, one that was not joins) —, the
+ * cards keep their own click and drag, the rectangle stays on its cards while the list scrolls
+ * under the drag, and Escape gives the selection back. */
 
 /** The font texts «title» and «note» and the formula «equation» (the example), the LaTeX text
  * «heading», and twelve formulas n01…n12 more: enough results for the list to scroll. */
@@ -95,7 +96,7 @@ async function rows(page: Page): Promise<[Card[], Card[]]> {
   return [first, second];
 }
 
-test('a region replaces the selection with what it touches; Shift adds; Ctrl/⌘ takes out', async ({
+test('a region replaces the selection with what it touches; Shift adds; Ctrl/⌘ inverts', async ({
   page,
 }) => {
   await openSearch(page);
@@ -117,10 +118,19 @@ test('a region replaces the selection with what it touches; Shift adds; Ctrl/⌘
   expect(await selectedNames(page)).toEqual([first[0]!.name, first[1]!.name, second[0]!.name]);
 
   // Ctrl/⌘: from the gap between the rows, up to the middle of the second card of the first.
+  // It inverts what it touches: that card was selected, and leaves.
   const gap = first[1]!.y + first[1]!.height + 4;
-  await drag(page, { x: centre(first[1]!).x, y: gap }, centre(first[1]!), ['ControlOrMeta']);
+  const overSecond = () =>
+    drag(page, { x: centre(first[1]!).x, y: gap }, centre(first[1]!), ['ControlOrMeta']);
+  await overSecond();
   expect(await selectedNames(page)).toEqual([first[0]!.name, second[0]!.name]);
   await expect(result(page, first[1]!.name)).toHaveAttribute('aria-selected', 'false');
+  // The same rectangle again: the card is not selected now, and joins.
+  await overSecond();
+  await expect(result(page, first[1]!.name)).toHaveAttribute('aria-selected', 'true');
+  expect(await selectedNames(page)).toEqual([first[0]!.name, first[1]!.name, second[0]!.name]);
+  await overSecond();
+  expect(await selectedNames(page)).toEqual([first[0]!.name, second[0]!.name]);
 
   // The menu of a card acts on what the regions selected.
   await result(page, first[0]!.name).click({ button: 'right' });
@@ -143,11 +153,12 @@ test('with a search typed, only the cards shown are touched; Shift keeps the hid
   // Shift, over the first card shown: «n05», hidden by the text, stays selected.
   await drag(page, { x: box.x + 3, y: box.y + 3 }, centre(shown[0]!), ['Shift']);
   expect(await selectionOf(page)).toEqual({ kind: 'formulas', ids: ['f_05', 'f_10'] });
-  // Ctrl/⌘ over all three: the hidden one is not touched.
+  // Ctrl/⌘ over all three inverts them: «n10», which was selected, leaves, and the other two
+  // join. The hidden one is not touched.
   const right = Math.max(...shown.map((card) => card.x + card.width)) - 4;
   const lowest = Math.max(...shown.map((card) => card.y + card.height));
   await drag(page, { x: box.x + 3, y: box.y + 3 }, { x: right, y: lowest - 20 }, ['ControlOrMeta']);
-  expect(await selectionOf(page)).toEqual({ kind: 'formula', id: 'f_05' });
+  expect(await selectionOf(page)).toEqual({ kind: 'formulas', ids: ['f_05', 'f_11', 'f_12'] });
   // No key, over the empty space under the cards (away from the panel's round corner): it
   // touches nothing, and «n05» leaves.
   const bottom = box.y + box.height - 8;

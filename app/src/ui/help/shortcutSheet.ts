@@ -369,9 +369,10 @@ export function sheetRow(row: ShortcutRow, mac: boolean): ShortcutText {
 
 /** The mouse gestures that go with the shortcuts (the README's "Clicks:" paragraph). */
 export const CLICK_GESTURES =
-  'Shift+click selects a range, Ctrl/⌘+click toggles, a box dragged over glyphs selects them ' +
-  '(Ctrl/⌘ adds); a double-click on a formula card or on a clip opens the formula editor, and on ' +
-  'an animation block its dialog. In the ' +
-  'preview, Ctrl/⌘+click or Shift+click adds a clip to the selection or takes it out, and a drag ' +
-  'on empty space draws a rectangle that selects the clips it touches (with Ctrl/⌘ or Shift, it ' +
-  'adds them; Esc cancels).';
+  'Shift+click selects a range, Ctrl/⌘+click toggles, a box dragged over glyphs selects them; a ' +
+  'double-click on a formula card or on a clip opens the formula editor, and on an animation ' +
+  'block its dialog. In the preview, Ctrl/⌘+click or Shift+click adds a clip to the selection ' +
+  'or takes it out, and a drag on empty space draws a rectangle that selects the clips it ' +
+  'touches (Esc cancels). With Shift held, a box or a rectangle adds what it touches to the ' +
+  'selection; with Ctrl/⌘ held it toggles it — what was selected leaves, the rest joins —; and ' +
+  'a click on empty space with either key held changes nothing.';

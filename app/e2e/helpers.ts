@@ -263,32 +263,71 @@ export function fileTransfer(
   }, file);
 }
 
+/** What the source of a drag lets the target do with its files (`dragOperationsMask` of the
+ * DevTools protocol; the page reads it as `effectAllowed`): what a file manager allows with no
+ * key held, and what it allows with the key that asks for a link or for a move. */
+export const DRAG_ALLOWS = { copy: 1, link: 2, move: 16 } as const;
+
 /** A drag of files from the desktop that the browser itself delivers (the drag events of the
  * DevTools protocol), as it does a real one. An event a script dispatches is not that: after each
  * listener of an event of its own the browser runs what is pending, React's renders among it, so
  * what one listener unmounts is gone for the listeners after it. `paths` are files on disk; the
- * browser tells a file's type by its extension. Each step is aimed at the middle of a target. */
-export async function desktopDrag(page: Page, paths: string[]) {
+ * browser tells a file's type by its extension. Each step is aimed at the middle of a target, or
+ * at a point of the page. */
+export async function desktopDrag(page: Page, paths: string[], allows: number = DRAG_ALLOWS.copy) {
   const session = await page.context().newCDPSession(page);
-  const data = { items: [], files: paths, dragOperationsMask: 1 }; // 1: the source allows a copy
-  const send = async (type: 'dragEnter' | 'dragOver' | 'drop', target: Locator) => {
-    const box = await target.boundingBox();
-    if (!box) throw new Error('the target of the drag has no box');
+  const data = { items: [], files: paths, dragOperationsMask: allows };
+  const send = async (
+    type: 'dragEnter' | 'dragOver' | 'drop' | 'dragCancel',
+    target: Locator | { x: number; y: number },
+  ) => {
+    let point = target as { x: number; y: number };
+    if ('boundingBox' in target) {
+      const box = await target.boundingBox();
+      if (!box) throw new Error('the target of the drag has no box');
+      point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }
     await session.send('Input.dispatchDragEvent', {
       type,
-      x: Math.round(box.x + box.width / 2),
-      y: Math.round(box.y + box.height / 2),
+      x: Math.round(point.x),
+      y: Math.round(point.y),
       data,
     });
   };
+  type Target = Locator | { x: number; y: number };
   return {
     /** The drag comes into the page over `target`. */
-    enter: (target: Locator) => send('dragEnter', target),
+    enter: (target: Target) => send('dragEnter', target),
     /** It moves, or rests, over `target`: the browser looks again at what is under it. */
-    move: (target: Locator) => send('dragOver', target),
+    move: (target: Target) => send('dragOver', target),
     /** The files are released over `target`. */
-    drop: (target: Locator) => send('drop', target),
+    drop: (target: Target) => send('drop', target),
+    /** The drag is given up over `target`. The page is told nothing of it, not even the dragleave
+     * a drag cancelled with Escape brings. */
+    cancel: (target: Target) => send('dragCancel', target),
   };
+}
+
+/** Whether a file dragged over `selector` is taken there: something of the page has accepted the
+ * drag (cancelled the event) before it reaches the window, where the guard of `ui/fileDrop.ts`
+ * refuses what is left. `refusesStrayFile` reads the two together. */
+export function takesStrayFile(scope: Page | Frame, selector: string): Promise<boolean> {
+  return scope.evaluate((selector) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['x'], 'song.mp3', { type: 'audio/mpeg' }));
+    const event = new DragEvent('dragover', {
+      dataTransfer: transfer,
+      bubbles: true,
+      cancelable: true,
+    });
+    let taken = false;
+    // The document hears the event after the page's handlers and before the window's guard.
+    const read = () => (taken = event.defaultPrevented);
+    document.addEventListener('dragover', read, { once: true });
+    document.querySelector(selector)!.dispatchEvent(event);
+    document.removeEventListener('dragover', read);
+    return taken;
+  }, selector);
 }
 
 /** Whether a file dragged over `selector` and taken by nothing there is refused (the guard of
@@ -321,6 +360,25 @@ export async function setTime(page: Page, t: number): Promise<void> {
     (time) => (window as MfeWindow).__mfe!.useUiStore.getState().setTime(time),
     t,
   );
+}
+
+/** Move the pointer to (`x`, `y`) of the page with an event that says no button is held, though
+ * the mouse's button is: how the click of a trackpad let go while the finger still moves reaches a
+ * page. The browser then takes the pointer capture away before the release itself — the page
+ * hears `lostpointercapture`, this move and only then, at the release (`page.mouse.up()`), the
+ * `pointerup` (`ui/pointer.ts`, `releasedByLoss`). Playwright's own mouse always says the button
+ * it holds, so the move is sent to the browser directly. */
+export async function moveUnpressed(page: Page, x: number, y: number): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x,
+    y,
+    button: 'none',
+    buttons: 0,
+    pointerType: 'mouse',
+  });
+  await session.detach();
 }
 
 export async function undo(page: Page): Promise<void> {

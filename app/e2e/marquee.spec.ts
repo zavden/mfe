@@ -1,10 +1,11 @@
 import { expect, test, type Page } from './test';
 import { addFormulaViaUi, startApp } from './creatorHelpers';
 import { glyph, openRelationScene, plain, selectClip } from './relationsHelpers';
-import { getProject, onSystem } from './helpers';
+import { getProject, moveUnpressed, onSystem } from './helpers';
 
 /* Rectangle (marquee) selection in the formula editor's glyph view and the relation editor:
- * press, drag over glyphs, release. Ctrl (or Shift) adds to the selection. */
+ * press, drag over glyphs, release. Shift adds to the selection; Ctrl/⌘ inverts what it touches,
+ * as a Ctrl/⌘+click does to one glyph. */
 
 interface Box {
   x: number;
@@ -23,7 +24,84 @@ async function drag(page: Page, x0: number, y0: number, x1: number, y1: number, 
   if (key) await page.keyboard.up(key);
 }
 
-test('formula editor: a rectangle selects the glyphs it touches, Ctrl adds', async ({ page }) => {
+test('formula editor: a rectangle keeps its glyphs when the click is let go while the pointer moves', async ({
+  page,
+}) => {
+  await startApp(page);
+  const editor = await addFormulaViaUi(page, 'a+b=c');
+  const box = async (i: number): Promise<Box> =>
+    (await editor.getByTestId(`glyph-${i}`).locator('.gv-box').boundingBox())!;
+  const label = editor.getByTestId('glyph-selection');
+  const a = await box(0);
+  const b = await box(2);
+  const to = { x: b.x + b.width / 2, y: b.y + b.height + 6 };
+  await page.mouse.move(a.x - 6, a.y - 6);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await expect(label).toHaveText('3 selected: 0, 1, 2');
+  // A trackpad's release with the finger still moving: a move without buttons, the view's
+  // capture lost before it, and the release last (`ui/pointer.ts`, `releasedByLoss`).
+  await moveUnpressed(page, to.x + 1, to.y);
+  await expect(label).toHaveText('3 selected: 0, 1, 2');
+  await page.mouse.up();
+  await expect(editor.getByTestId('glyph-marquee')).toHaveCount(0);
+  // Nor does the click that ends the drag clear the selection.
+  await expect(label).toHaveText('3 selected: 0, 1, 2');
+});
+
+test('formula editor: a rectangle with Ctrl/⌘ inverts the glyphs it touches; Shift only adds', async ({
+  page,
+}) => {
+  await startApp(page);
+  const editor = await addFormulaViaUi(page, 'a+b=c');
+  const box = async (i: number): Promise<Box> =>
+    (await editor.getByTestId(`glyph-${i}`).locator('.gv-box').boundingBox())!;
+  const label = editor.getByTestId('glyph-selection');
+  const a = await box(0);
+  const b = await box(2);
+  const eq = await box(3);
+  // a, + and b.
+  await drag(page, a.x - 6, a.y - 6, b.x + b.width / 2, b.y + b.height + 6);
+  await expect(label).toHaveText('3 selected: 0, 1, 2');
+  // Ctrl/⌘ over b and =: b was selected and leaves, = was not and joins.
+  const overTwo = (key: string) =>
+    drag(page, b.x - 3, b.y - 6, eq.x + eq.width / 2, eq.y + eq.height + 6, key);
+  await overTwo('ControlOrMeta');
+  await expect(label).toHaveText('3 selected: 0, 1, 3');
+  // The same rectangle again puts both back as they were.
+  await overTwo('ControlOrMeta');
+  await expect(label).toHaveText('3 selected: 0, 1, 2');
+  // While it is held, a rectangle that shrinks off a glyph gives it back as it was.
+  await page.keyboard.down('ControlOrMeta');
+  await page.mouse.move(b.x - 3, b.y - 6);
+  await page.mouse.down();
+  await page.mouse.move(eq.x + eq.width / 2, eq.y + eq.height + 6, { steps: 6 });
+  await expect(label).toHaveText('3 selected: 0, 1, 3');
+  await page.mouse.move(b.x - 2, b.y - 5, { steps: 6 });
+  await expect(label).toHaveText('3 selected: 0, 1, 2');
+  await page.mouse.up();
+  await page.keyboard.up('ControlOrMeta');
+  await expect(label).toHaveText('3 selected: 0, 1, 2');
+  // Shift adds what it touches and takes nothing out.
+  await overTwo('Shift');
+  await expect(label).toHaveText('4 selected: 0, 1, 2, 3');
+  // A click on the empty space of the drawing with one of those keys held touches nothing, and
+  // changes nothing; without a key it clears the selection.
+  const c = await box(4);
+  const empty = { x: c.x + c.width + 12, y: c.y - 8 };
+  for (const key of ['ControlOrMeta', 'Shift']) {
+    await page.keyboard.down(key);
+    await page.mouse.click(empty.x, empty.y);
+    await page.keyboard.up(key);
+    await expect(label).toHaveText('4 selected: 0, 1, 2, 3');
+  }
+  await page.mouse.click(empty.x, empty.y);
+  await expect(label).toHaveText(/^Click glyphs or drag a box over them/);
+});
+
+test('formula editor: a rectangle selects the glyphs it touches; with Ctrl, one not selected joins', async ({
+  page,
+}) => {
   await startApp(page);
   const editor = await addFormulaViaUi(page, 'a+b=c');
   const box = async (i: number): Promise<Box> =>
@@ -78,11 +156,12 @@ test('relation editor: a rectangle selects on the side it touches; then Link', a
   await page.getByTestId('create-relation-other').selectOption('b');
   await page.getByTestId('create-relation-button').click();
   await expect(page.getByTestId('rel-from-glyph-0')).toBeVisible();
-  // The hint names every key that makes a rectangle add (useMarquee: Shift, Ctrl or ⌘).
+  // The hint names what each key makes a rectangle do (regionMode.ts: Shift adds, Ctrl or ⌘
+  // toggles).
   await expect(page.getByTestId('relation-editor').locator('.rel-hint').first()).toContainText(
     onSystem(
-      'Shift-click, or drag a box over glyphs (Shift or Ctrl/⌘: add), to select several',
-      '⇧-click, or drag a box over glyphs (⇧ or ⌘: add), to select several',
+      'Shift-click, or drag a box over glyphs (Shift: add, Ctrl/⌘: toggle), to select several',
+      '⇧-click, or drag a box over glyphs (⇧: add, ⌘: toggle), to select several',
     ),
   );
   const box = async (side: 'from' | 'to', label: string): Promise<Box> =>
@@ -110,15 +189,33 @@ test('relation editor: a rectangle selects on the side it touches; then Link', a
   );
   expect(await selected('from')).toEqual(['a', '+', 'b']);
   expect(await selected('to')).toEqual(['3', '+', '1']);
-  // Ctrl adds "=" on the source.
+  // Ctrl inverts what it touches: "=" on the source was not selected, and joins…
   const eq = await box('from', '=');
-  await drag(page, eq.x - 4, eq.y - 4, eq.x + eq.width / 2, eq.y + eq.height / 2, 'ControlOrMeta');
+  const overEquals = () =>
+    drag(page, eq.x - 4, eq.y - 4, eq.x + eq.width / 2, eq.y + eq.height / 2, 'ControlOrMeta');
+  await overEquals();
+  expect(await selected('from')).toEqual(['a', '+', 'b', '=']);
+  // …the same rectangle again takes it out, on its side alone, and once more brings it back.
+  await overEquals();
+  expect(await selected('from')).toEqual(['a', '+', 'b']);
+  expect(await selected('to')).toEqual(['3', '+', '1']);
+  await overEquals();
   expect(await selected('from')).toEqual(['a', '+', 'b', '=']);
   // Shift adds "c" as well.
   const c = await box('from', 'c');
   await drag(page, c.x - 4, c.y - 4, c.x + c.width / 2, c.y + c.height / 2, 'Shift');
   expect(await selected('from')).toEqual(['a', '+', 'b', '=', 'c']);
   await expect(page.getByTestId('relation-editor')).toBeVisible();
+  // A click on the empty space of the drawing with Shift or Ctrl held touches nothing, and
+  // changes nothing (without a key it would clear both sides).
+  const empty = { x: a.x - 14, y: a.y - 10 };
+  for (const key of ['ControlOrMeta', 'Shift']) {
+    await page.keyboard.down(key);
+    await page.mouse.click(empty.x, empty.y);
+    await page.keyboard.up(key);
+    expect(await selected('from')).toEqual(['a', '+', 'b', '=', 'c']);
+    expect(await selected('to')).toEqual(['3', '+', '1']);
+  }
 
   await page.getByTestId('rel-link').click();
   await expect(page.locator('[data-testid^="rel-junction-"]')).toHaveCount(1);

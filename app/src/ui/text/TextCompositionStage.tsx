@@ -29,7 +29,7 @@ import { snapBox, shiftBox, type SnapGuide } from '../preview/snap';
 import { usePreferences } from '../preferences';
 import { centeredPosition, selectableTextBox } from './textCompositionModel';
 import { zoomFactor } from '../pinch';
-import { isMainClick } from '../pointer';
+import { isMainClick, releasedByLoss } from '../pointer';
 
 interface Props {
   render: FormulaRender | null;
@@ -425,7 +425,9 @@ export function TextCompositionStage(props: Props) {
           }}
           onPointerUp={() => finish()}
           onPointerCancel={() => finish(true)}
-          onLostPointerCapture={() => finish(true)}
+          // A click let go while the pointer still moves comes as a capture lost with no button
+          // held, before its `pointerup`: the drag ends there as on a release (`releasedByLoss`).
+          onLostPointerCapture={(event) => finish(!releasedByLoss(event))}
           onKeyDown={(event) => {
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
               event.preventDefault();

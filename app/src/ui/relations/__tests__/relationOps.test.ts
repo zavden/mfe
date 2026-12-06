@@ -494,22 +494,32 @@ describe('rectangle selection in the relation editor', () => {
   const base = { from: new Set([1]), to: new Set([5]) };
 
   it('replaces the side it touches and keeps the other', () => {
-    const next = marqueeSides(base, { from: [3, 2], to: [] }, false);
+    const next = marqueeSides(base, { from: [3, 2], to: [] }, 'replace');
     expect(list(next.from)).toEqual([2, 3]);
     expect(next.to).toBe(base.to);
-    const both = marqueeSides(base, { from: [0], to: [6, 7] }, false);
+    const both = marqueeSides(base, { from: [0], to: [6, 7] }, 'replace');
     expect([list(both.from), list(both.to)]).toEqual([[0], [6, 7]]);
   });
 
-  it('adds with Ctrl/⌘ or Shift; touching nothing clears, unless adding', () => {
-    const added = marqueeSides(base, { from: [2], to: [5, 6] }, true);
+  it('adds with Shift; touching nothing clears, unless a key is held', () => {
+    const added = marqueeSides(base, { from: [2], to: [5, 6] }, 'add');
     expect([list(added.from), list(added.to)]).toEqual([
       [1, 2],
       [5, 6],
     ]);
-    const cleared = marqueeSides(base, { from: [], to: [] }, false);
+    const cleared = marqueeSides(base, { from: [], to: [] }, 'replace');
     expect([list(cleared.from), list(cleared.to)]).toEqual([[], []]);
-    expect(marqueeSides(base, { from: [], to: [] }, true)).toEqual(base);
+    expect(marqueeSides(base, { from: [], to: [] }, 'add')).toEqual(base);
+    expect(marqueeSides(base, { from: [], to: [] }, 'toggle')).toEqual(base);
+  });
+
+  it('inverts with Ctrl/⌘ on each side it touches: the selected leave, the others join', () => {
+    const inverted = marqueeSides(base, { from: [1, 2], to: [6] }, 'toggle');
+    expect([list(inverted.from), list(inverted.to)]).toEqual([[2], [5, 6]]);
+    // A side it does not touch keeps its selection, as with any key.
+    const one = marqueeSides(base, { from: [], to: [5] }, 'toggle');
+    expect(one.from).toBe(base.from);
+    expect(list(one.to)).toEqual([]);
   });
 });
 

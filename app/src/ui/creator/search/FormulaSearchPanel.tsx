@@ -5,8 +5,8 @@
  * A result is a card of the Creator list in what it does: a click selects it (Ctrl/⌘ and Shift
  * for several), a double-click or Enter opens its editor, a right-click the menu of the selected
  * formulas (FormulaSelectionMenu), and it is dragged onto the timeline. A rectangle dragged from
- * the empty space of the results selects the cards it touches (Shift: adds them, Ctrl/⌘: takes
- * them out; ../useRegionSelect.ts, which the Creator's list uses too). It is no dialog: the rest
+ * the empty space of the results selects the cards it touches (Shift: adds them, Ctrl/⌘: inverts
+ * them; ../useRegionSelect.ts, which the Creator's list uses too). It is no dialog: the rest
  * of the app stays in use, and the search stays where it is until its button or Escape closes
  * it. `formulaSearch.ts` says what matches; `formulaSearchStore.ts` keeps the tab and the text. */
 import {

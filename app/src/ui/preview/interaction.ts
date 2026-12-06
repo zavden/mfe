@@ -175,7 +175,7 @@ export function clickSelection(current: Selection, clipId: ClipId, additive: boo
 }
 
 /** The selection a marquee produces from the clips `ids` it touches (merged with the clips
- * selected before, when it adds): those clips, or none. When the clips are exactly the ones
+ * selected before, by the keys held): those clips, or none. When the clips are exactly the ones
  * `before` highlighted, `before` itself comes back, so that a selected block stays selected while
  * the rectangle touches nothing new. */
 export function marqueeSelection(before: Selection, ids: readonly ClipId[]): Selection {

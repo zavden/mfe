@@ -58,8 +58,7 @@ import { useRegionSelect, type RegionOptions } from './useRegionSelect';
 import { otherView, viewToggle } from './viewToggle';
 import './creator.css';
 import { AudioTab } from './AudioTab';
-
-type CreatorTab = 'formulas' | 'templates' | 'audio';
+import { showCreatorTab, useCreatorTab, type CreatorTab } from './creatorTab';
 
 /** A region over the list (D172) selects the rows and blocks of formulas it touches — not the row
  * of a group, nor the formulas of a closed one, which are not drawn —; a press on any row is the
@@ -105,7 +104,8 @@ export function CreatorPanel() {
     const rect = newArrow.current!.getBoundingClientRect();
     setNewMenu({ x: rect.left, y: rect.bottom + 2 });
   };
-  const [tab, setTab] = useState<CreatorTab>('formulas');
+  const tab = useCreatorTab((state) => state.tab);
+  const setTab = showCreatorTab;
   /** Rows or blocks (R3), an editor preference; one key of the toolbar switches it (D179). */
   const view = usePreferences((state) => state.creatorView);
   const setPreferences = usePreferences((state) => state.set);

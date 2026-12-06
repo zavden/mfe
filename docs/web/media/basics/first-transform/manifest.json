@@ -27,7 +27,7 @@
       "scale": 1.5,
       "item": "editor-preview",
       "theme": "dark",
-      "bytes": 50592
+      "bytes": 51166
     },
     "editor-preview.light.webp": {
       "kind": "shot",
@@ -36,7 +36,7 @@
       "scale": 1.5,
       "item": "editor-preview",
       "theme": "light",
-      "bytes": 53504
+      "bytes": 53898
     },
     "link-by-hand.dark.webm": {
       "kind": "clip",

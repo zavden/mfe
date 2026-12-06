@@ -9,7 +9,7 @@
       "scale": 2,
       "item": "about-dialog",
       "theme": "dark",
-      "bytes": 32336
+      "bytes": 32284
     },
     "about-dialog.light.webp": {
       "kind": "shot",
@@ -18,7 +18,7 @@
       "scale": 2,
       "item": "about-dialog",
       "theme": "light",
-      "bytes": 35044
+      "bytes": 34990
     },
     "chroma-lab.dark.webp": {
       "kind": "shot",
@@ -81,7 +81,7 @@
       "scale": 1.5,
       "item": "formula-editor",
       "theme": "dark",
-      "bytes": 56240
+      "bytes": 56096
     },
     "formula-editor.light.webp": {
       "kind": "shot",
@@ -90,7 +90,7 @@
       "scale": 1.5,
       "item": "formula-editor",
       "theme": "light",
-      "bytes": 59828
+      "bytes": 59976
     },
     "preferences-menu.dark.webp": {
       "kind": "shot",

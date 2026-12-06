@@ -94,7 +94,7 @@ describe('keysText: a text that names keys, as the system writes them', () => {
   it('is the text as it is on Windows and Linux', () => {
     for (const text of [
       'Ctrl/⌘+Z; Ctrl/⌘+Shift+Z or Ctrl+Y',
-      'Shift-click, or drag a box over glyphs (Shift or Ctrl/⌘: add), to select several',
+      'Shift-click, or drag a box over glyphs (Shift: add, Ctrl/⌘: toggle), to select several',
       'Alt + drag on empty space, or the middle button',
       'Enter: done · Esc: as it was',
     ]) {
@@ -129,8 +129,11 @@ describe('keysText: a text that names keys, as the system writes them', () => {
       '⌥⇧+click a range, ⌥+drag a rectangle',
     );
     expect(
-      keysText('Shift-click, or drag a box over glyphs (Shift or Ctrl/⌘: add), to select', true),
-    ).toBe('⇧-click, or drag a box over glyphs (⇧ or ⌘: add), to select');
+      keysText(
+        'Shift-click, or drag a box over glyphs (Shift: add, Ctrl/⌘: toggle), to select',
+        true,
+      ),
+    ).toBe('⇧-click, or drag a box over glyphs (⇧: add, ⌘: toggle), to select');
     expect(keysText('(Alt) · let Alt go to move freely · Ctrl/⌘ too: no snapping', true)).toBe(
       '(⌥) · let ⌥ go to move freely · ⌘ too: no snapping',
     );

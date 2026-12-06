@@ -158,6 +158,41 @@ test('Chroma Lab loads in its frame from disk', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test('an audio file dropped from the desktop on an audio lane is imported and placed', async ({
+  page,
+}) => {
+  const problems = watch(page);
+  await page.goto(INDEX);
+  await page.getByTestId('timeline-add-audio-track').click();
+  // The new track is the last one: its lane, in view below the ruler of the short timeline.
+  const lane = page.locator('[data-testid^="track-lane-"]').last();
+  await page.getByTestId('timeline-scroll').evaluate((scroll) => {
+    const lanes = scroll.querySelectorAll('[data-testid^="track-lane-"]');
+    const box = lanes[lanes.length - 1]!.getBoundingClientRect();
+    const top = scroll.querySelector('[data-testid="timeline-ruler"]')!.getBoundingClientRect();
+    scroll.scrollTop +=
+      box.top + box.height / 2 - (top.bottom + scroll.getBoundingClientRect().bottom) / 2;
+  });
+  const box = (await lane.boundingBox())!;
+  // A drag the browser delivers itself, as it does one from a file manager (DevTools protocol).
+  const session = await page.context().newCDPSession(page);
+  const data = {
+    items: [],
+    files: [fileURLToPath(new URL('../e2e/fixtures/audio-pulses.mp3', import.meta.url))],
+    dragOperationsMask: 1,
+  };
+  const at = { x: Math.round(box.x + 120), y: Math.round(box.y + box.height / 2) };
+  for (const type of ['dragEnter', 'dragOver', 'drop'] as const)
+    await session.send('Input.dispatchDragEvent', { type, ...at, data });
+  // Read, stored in the browser's database and placed: the clip on the lane, the recording in
+  // the Creator's Audio tab, which shows itself.
+  await expect(lane.locator('[data-testid^="audio-clip-"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid^="audio-asset-"]')).toContainText('1 use');
+  await expect(page.getByTestId('creator-tab-audio')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-testid="notice"][data-kind="error"]')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
 test('the licence links open the files that travel with the build', async ({ page }) => {
   const problems = watch(page);
   await page.goto(INDEX);

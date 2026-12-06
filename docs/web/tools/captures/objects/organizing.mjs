@@ -177,8 +177,8 @@ export default {
     },
     {
       // A rectangle dragged over the empty space between the cards selects the ones it touches;
-      // Ctrl/⌘ takes out (Shift adds, as everywhere: the text says it). Only the results are
-      // recorded.
+      // Ctrl/⌘ inverts, which takes a selected card out (Shift adds: the text says both). Only
+      // the results are recorded.
       kind: 'clip',
       name: 'region-select',
       target: 'formula-search-results',

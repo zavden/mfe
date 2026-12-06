@@ -1,6 +1,7 @@
 /* Selecting glyphs in the glyph view: click = just this one, Shift+click = the range from the
- * anchor, Ctrl/⌘+click = toggle; a marquee selects what it touches (with Ctrl/⌘ or Shift: adds
- * it). Pure, so it can be tested without a DOM. */
+ * anchor, Ctrl/⌘+click = toggle; a marquee selects what it touches (with Shift: adds it; with
+ * Ctrl/⌘: inverts it, `../regionMode.ts`). Pure, so it can be tested without a DOM. */
+import { regionMerge, type RegionMode } from '../regionMode';
 
 export interface GlyphSelection {
   selected: ReadonlySet<number>;
@@ -31,16 +32,20 @@ export function clickGlyph(
   return { selected: new Set([index]), anchor: index };
 }
 
-/** A marquee over `indices`: just those, or added to `base` (the selection the drag started
- * from). A range then starts from the first of them, unless `base` had an anchor. */
+/** A marquee over `indices`, by `mode`: just those, or `base` (the selection the drag started
+ * from) with those added, or with those inverted in it. A range then starts from the first of
+ * them, unless `base` had an anchor. */
 export function marqueeSelection(
   base: GlyphSelection,
   indices: readonly number[],
-  additive: boolean,
+  mode: RegionMode,
 ): GlyphSelection {
   const first = indices.length > 0 ? Math.min(...indices) : null;
-  if (!additive) return { selected: new Set(indices), anchor: first };
-  return { selected: new Set([...base.selected, ...indices]), anchor: base.anchor ?? first };
+  if (mode === 'replace') return { selected: new Set(indices), anchor: first };
+  return {
+    selected: new Set(regionMerge([...base.selected], indices, mode)),
+    anchor: base.anchor ?? first,
+  };
 }
 
 export function selectAll(count: number): GlyphSelection {

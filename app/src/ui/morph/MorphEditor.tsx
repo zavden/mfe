@@ -320,7 +320,7 @@ function EditorBody({ request, start, onClose }: EditorProps) {
             on screen when the block starts), the targets {sideBySide ? 'at the right' : 'below'}{' '}
             (glyphs it brings in). Click a source, then a target, to link them.{' '}
             {keysText(
-              'Shift-click, or drag a box over glyphs (Shift or Ctrl/⌘: add), to select several;',
+              'Shift-click, or drag a box over glyphs (Shift: add, Ctrl/⌘: toggle), to select several;',
             )}{' '}
             then press Link to make one pair of many. A target the intro brings arrives through the
             block instead. Dimmed glyphs cannot take part as they are: point at one to see why.

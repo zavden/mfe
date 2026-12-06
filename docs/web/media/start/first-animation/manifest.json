@@ -65,7 +65,7 @@
       "scale": 1.5,
       "item": "formula-editor",
       "theme": "dark",
-      "bytes": 55492
+      "bytes": 55802
     },
     "formula-editor.light.webp": {
       "kind": "shot",
@@ -74,7 +74,7 @@
       "scale": 1.5,
       "item": "formula-editor",
       "theme": "light",
-      "bytes": 59096
+      "bytes": 59476
     },
     "intro-menu.dark.webp": {
       "kind": "shot",
@@ -269,20 +269,20 @@
     "unpaired.dark.webp": {
       "kind": "shot",
       "width": 480,
-      "height": 700,
+      "height": 759,
       "scale": 2,
       "item": "unpaired",
       "theme": "dark",
-      "bytes": 73550
+      "bytes": 74608
     },
     "unpaired.light.webp": {
       "kind": "shot",
       "width": 480,
-      "height": 700,
+      "height": 759,
       "scale": 2,
       "item": "unpaired",
       "theme": "light",
-      "bytes": 78778
+      "bytes": 79890
     },
     "window-empty.dark.webp": {
       "kind": "shot",

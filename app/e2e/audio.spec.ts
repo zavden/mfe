@@ -2,7 +2,9 @@
  * portable originals and recovery. Playback/mixer codec fixtures also run in audio/ tests. */
 import { expect, test, type Page } from './test';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   addAudioInterval,
   audioClip,
@@ -24,17 +26,20 @@ import {
 import {
   canUndo,
   desktopDrag,
+  DRAG_ALLOWS,
   getProject,
   holdToConfirm,
   openWithProject,
   readExample,
+  refusesStrayFile,
   selectionOf,
   setTime,
+  takesStrayFile,
   undo,
   type MfeWindow,
 } from './helpers';
-import { forceFallbackFilePaths, pinMathJax, waitForDrawables } from './creatorHelpers';
-import { box, dragTo } from './timelineHelpers';
+import { forceFallbackFilePaths, pinMathJax, startApp, waitForDrawables } from './creatorHelpers';
+import { box, dragTo, PX_PER_SECOND } from './timelineHelpers';
 
 test('imports a real MP3 as a reusable original and places independent source intervals', async ({
   page,
@@ -147,6 +152,320 @@ test('a file the project already has is not imported twice: a notice names its r
   expect(await getProject(page)).toEqual(before);
   expect(await canUndo(page)).toBe(false);
   expect(await storedOriginalBytes(page, asset.contentHash)).toBe(asset.byteLength);
+});
+
+/** The editor as it opens, its Creator on the Formulas tab, with `audio` audio tracks added by
+ * the timeline's button. Its tracks: two visual ones, then the audio ones. */
+async function startWithAudioLanes(page: Page, audio = 1): Promise<E2eTrack[]> {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await startApp(page);
+  for (let added = 0; added < audio; added++)
+    await page.getByTestId('timeline-add-audio-track').click();
+  await expect
+    .poll(async () => (await getProject(page)).tracks.filter((t) => t.kind === 'audio').length)
+    .toBe(audio);
+  await clearAudioHistory(page);
+  return (await getProject(page)).tracks;
+}
+
+/** What is under the point (`x`, `y`) of the page: the test id of the lane it is in, if any. */
+const laneUnder = (page: Page, point: { x: number; y: number }) =>
+  page.evaluate(
+    ({ x, y }) =>
+      document
+        .elementFromPoint(x, y)
+        ?.closest('[data-testid^="track-lane-"]')
+        ?.getAttribute('data-testid') ?? null,
+    point,
+  );
+type E2eTrack = Awaited<ReturnType<typeof getProject>>['tracks'][number];
+
+/** The point of the screen over the lane `trackId` at the time `t` (80 px a second from the
+ * ruler's start, at the default zoom), and the time a drop there is at: a drag's pointer is on a
+ * whole pixel. */
+async function laneSpot(page: Page, trackId: string, t: number) {
+  // The timeline is short: its tracks scroll under the ruler, which stays.
+  await page.getByTestId('timeline-scroll').evaluate((scroll, trackId) => {
+    const lane = scroll
+      .querySelector(`[data-testid="track-lane-${trackId}"]`)!
+      .getBoundingClientRect();
+    const top = scroll
+      .querySelector('[data-testid="timeline-ruler"]')!
+      .getBoundingClientRect().bottom;
+    scroll.scrollTop +=
+      lane.top + lane.height / 2 - (top + scroll.getBoundingClientRect().bottom) / 2;
+  }, trackId);
+  const ruler = await box(page.getByTestId('timeline-ruler'));
+  const lane = await box(page.getByTestId(`track-lane-${trackId}`));
+  const x = Math.round(ruler.x + t * PX_PER_SECOND);
+  const point = { x, y: Math.round(lane.y + lane.height / 2) };
+  expect(await laneUnder(page, point)).toBe(`track-lane-${trackId}`);
+  return { point, time: (x - ruler.x) / PX_PER_SECOND };
+}
+
+/** A folder of the test's own for files to drag, removed after `body`. */
+async function withFolder(body: (folder: string) => Promise<void>): Promise<void> {
+  const folder = mkdtempSync(join(tmpdir(), 'mfe-lane-drop-'));
+  try {
+    await body(folder);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+const laneSign = (page: Page, trackId: string) => page.getByTestId(`track-file-drop-${trackId}`);
+
+test('an audio file dropped on an audio lane is imported and placed there, where it was let go', async ({
+  page,
+}) => {
+  const tracks = await startWithAudioLanes(page);
+  const lane = tracks.find((track) => track.kind === 'audio')!;
+  await expect(page.getByTestId('creator-tab-formulas')).toHaveAttribute('aria-selected', 'true');
+  const spot = await laneSpot(page, lane.id, 1.5);
+  const drag = await desktopDrag(page, [AUDIO_MP3_PATH]);
+  await drag.enter(spot.point);
+  // While the file is over the lane, the lane says it takes it, and a line marks the time.
+  await expect(laneSign(page, lane.id)).toBeVisible();
+  await drag.move(spot.point);
+  const line = await box(page.getByTestId(`track-file-drop-start-${lane.id}`));
+  expect(Math.abs(line.x + line.width / 2 - spot.point.x)).toBeLessThanOrEqual(1);
+  await drag.drop(spot.point);
+  await expect(laneSign(page, lane.id)).toHaveCount(0);
+  await expect.poll(async () => (await getProject(page)).audioClips.length).toBe(1);
+
+  const project = await getProject(page);
+  const original = readFileSync(AUDIO_MP3_PATH);
+  const asset = project.audioAssets[0]!;
+  expect(project.audioAssets).toHaveLength(1);
+  expect(asset).toMatchObject({
+    name: 'audio-pulses',
+    mimeType: 'audio/mpeg',
+    contentHash: createHash('sha256').update(original).digest('hex'),
+  });
+  expect(await storedOriginalBytes(page, asset.contentHash)).toBe(original.byteLength);
+  // The whole recording, from the time under the pointer, on that lane.
+  const clip = project.audioClips[0]!;
+  expect(clip).toMatchObject({ assetId: asset.id, trackId: lane.id, sourceStart: 0 });
+  expect(clip.start).toBeCloseTo(spot.time, 6);
+  expect(clip.end - clip.start).toBeCloseTo(asset.duration, 6);
+  expect(project.tracks).toEqual(tracks);
+  await expect(page.getByTestId(`audio-clip-${clip.id}`)).toBeVisible();
+  expect(await selectionOf(page)).toEqual({ kind: 'clips', ids: [clip.id] });
+  // The Creator shows its Audio tab, where the import was followed and the recording is.
+  await expect(page.getByTestId('creator-tab-audio')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId(`audio-asset-${asset.id}`)).toContainText('1 use');
+  await expect(page.getByTestId('audio-import')).toBeEnabled();
+
+  // One Undo takes the clip away, the next one the recording.
+  await undo(page);
+  expect((await getProject(page)).audioClips).toEqual([]);
+  expect((await getProject(page)).audioAssets).toHaveLength(1);
+  await undo(page);
+  expect((await getProject(page)).audioAssets).toEqual([]);
+  expect(await canUndo(page)).toBe(false);
+});
+
+test('files dropped together on a lane go one after the other; a folder among them is skipped', async ({
+  page,
+}) => {
+  const tracks = await startWithAudioLanes(page);
+  const lane = tracks.find((track) => track.kind === 'audio')!;
+  // A folded Creator stays folded: the import goes on without it.
+  await page.getByTestId('panel-fold-creator').click();
+  await expect(page.getByTestId('panel-creator')).toHaveAttribute('data-folded', 'true');
+  await withFolder(async (folder) => {
+    const second = join(folder, 'second take.wav');
+    writeFileSync(second, pcmWave(0.5));
+    const recordings = join(folder, 'Recordings');
+    mkdirSync(recordings);
+    writeFileSync(join(recordings, 'inside.wav'), pcmWave(0.25));
+    const spot = await laneSpot(page, lane.id, 0.5);
+    const drag = await desktopDrag(page, [AUDIO_MP3_PATH, recordings, second]);
+    await drag.enter(spot.point);
+    await drag.move(spot.point);
+    await drag.drop(spot.point);
+    await expect.poll(async () => (await getProject(page)).audioClips.length).toBe(2);
+  });
+  const project = await getProject(page);
+  expect(project.audioAssets.map((asset) => asset.name)).toEqual(['audio-pulses', 'second take']);
+  const [first, second] = project.audioClips;
+  const [mp3, wav] = project.audioAssets;
+  expect(first).toMatchObject({ assetId: mp3!.id, trackId: lane.id, sourceStart: 0 });
+  expect(second).toMatchObject({ assetId: wav!.id, trackId: lane.id, sourceStart: 0 });
+  expect(first!.end - first!.start).toBeCloseTo(mp3!.duration, 6);
+  expect(second!.start).toBe(first!.end);
+  expect(second!.end - second!.start).toBeCloseTo(wav!.duration, 6);
+  const error = page.locator('[data-testid="notice"][data-kind="error"]');
+  await expect(error).toContainText('Could not import Recordings');
+  await expect(error).toContainText('Recordings is a folder: drop the audio files themselves.');
+  await expect(page.getByTestId('panel-creator')).toHaveAttribute('data-folded', 'true');
+});
+
+test('a locked audio lane, a visual lane and the rest of the timeline refuse files', async ({
+  page,
+}) => {
+  const tracks = await startWithAudioLanes(page, 2);
+  const [open, locked] = tracks.filter((track) => track.kind === 'audio');
+  const visual = tracks.find((track) => track.kind === 'visual')!;
+  await page.getByTestId(`track-lock-${locked!.id}`).click();
+  await expect(page.getByTestId(`track-lane-${locked!.id}`)).toHaveClass(/is-locked/);
+  const lane = (id: string) => `[data-testid="track-lane-${id}"]`;
+  // Taken by the unlocked audio lane; refused everywhere else, as by the rest of the app.
+  expect(await takesStrayFile(page, lane(open!.id))).toBe(true);
+  for (const selector of [
+    lane(locked!.id),
+    lane(visual.id),
+    '[data-testid="timeline-ruler"]',
+    `[data-testid="track-header-${open!.id}"]`,
+  ]) {
+    expect(await takesStrayFile(page, selector), selector).toBe(false);
+    expect(await refusesStrayFile(page, selector), selector).toBe(true);
+  }
+  // A real drag shows no sign there, and its drop imports nothing.
+  const url = page.url();
+  for (const track of [locked!, visual]) {
+    const spot = await laneSpot(page, track.id, 1);
+    const drag = await desktopDrag(page, [AUDIO_MP3_PATH]);
+    await drag.enter(spot.point);
+    await drag.move(spot.point);
+    await expect(laneSign(page, track.id)).toHaveCount(0);
+    await drag.drop(spot.point);
+  }
+  await page.waitForTimeout(500);
+  expect(page.url()).toBe(url);
+  const project = await getProject(page);
+  expect(project.audioAssets).toEqual([]);
+  expect(project.audioClips).toEqual([]);
+  await expect(page.getByTestId('notice')).toHaveCount(0);
+  await expect(page.getByTestId('creator-tab-formulas')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a drag of files that asks for a move is refused, and one that asks for a link is taken', async ({
+  page,
+}) => {
+  const tracks = await startWithAudioLanes(page);
+  const lane = tracks.find((track) => track.kind === 'audio')!;
+  const spot = await laneSpot(page, lane.id, 1);
+  // A move (the key that asks for one held): the app does not say it moved a file, so that the
+  // source never deletes it.
+  const move = await desktopDrag(page, [AUDIO_MP3_PATH], DRAG_ALLOWS.move);
+  await move.enter(spot.point);
+  await move.move(spot.point);
+  await expect(laneSign(page, lane.id)).toHaveCount(0);
+  await move.drop(spot.point);
+  await page.waitForTimeout(500);
+  expect((await getProject(page)).audioAssets).toEqual([]);
+  // A link: the source leaves the file alone, and the recording comes in.
+  const link = await desktopDrag(page, [AUDIO_MP3_PATH], DRAG_ALLOWS.link);
+  await link.enter(spot.point);
+  await expect(laneSign(page, lane.id)).toBeVisible();
+  await link.move(spot.point);
+  await link.drop(spot.point);
+  await expect.poll(async () => (await getProject(page)).audioClips.length).toBe(1);
+  expect((await getProject(page)).audioClips[0]!.start).toBeCloseTo(spot.time, 6);
+});
+
+test('a file the project already has is placed on the lane without a second recording', async ({
+  page,
+}) => {
+  const tracks = await startWithAudioLanes(page);
+  const lane = tracks.find((track) => track.kind === 'audio')!;
+  const asset = await importMp3(page);
+  await clearAudioHistory(page);
+  const dropAt = async (t: number) => {
+    const spot = await laneSpot(page, lane.id, t);
+    const drag = await desktopDrag(page, [AUDIO_MP3_PATH]);
+    await drag.enter(spot.point);
+    await drag.move(spot.point);
+    await drag.drop(spot.point);
+    return spot.time;
+  };
+  const time = await dropAt(2);
+  await expect.poll(async () => (await getProject(page)).audioClips.length).toBe(1);
+  const project = await getProject(page);
+  expect(project.audioAssets).toEqual([asset]);
+  expect(project.audioClips[0]).toMatchObject({ assetId: asset.id, trackId: lane.id });
+  expect(project.audioClips[0]!.start).toBeCloseTo(time, 6);
+  // The clip says it: no notice that the file is in the project already.
+  await expect(page.getByTestId('notice')).toHaveCount(0);
+  await undo(page);
+  expect(await getProject(page)).toMatchObject({ audioAssets: [asset], audioClips: [] });
+  expect(await canUndo(page)).toBe(false);
+
+  // Dropped where the lane is taken: the recording is there, the clip is not, and a warning
+  // says why.
+  await dropAt(2);
+  await expect.poll(async () => (await getProject(page)).audioClips.length).toBe(1);
+  await dropAt(2.5);
+  const warning = page.locator('[data-testid="notice"][data-kind="warning"]');
+  await expect(warning).toContainText('Audio does not fit here');
+  await expect(warning).toContainText(
+    '“audio-pulses” is in the Audio tab, but no clip was placed: track “Audio 1” has no room',
+  );
+  expect((await getProject(page)).audioClips).toHaveLength(1);
+  expect((await getProject(page)).audioAssets).toEqual([asset]);
+});
+
+test('the sign of a lane goes when the drag leaves it, moves to another lane or is given up', async ({
+  page,
+}) => {
+  const tracks = await startWithAudioLanes(page, 2);
+  const [first, second] = tracks.filter((track) => track.kind === 'audio');
+  const visual = tracks.find((track) => track.kind === 'visual')!;
+  const drag = await desktopDrag(page, [AUDIO_MP3_PATH]);
+  await drag.enter((await laneSpot(page, first!.id, 1)).point);
+  await expect(laneSign(page, first!.id)).toBeVisible();
+  // Out of the lane, onto a lane that does not take files.
+  await drag.move((await laneSpot(page, visual.id, 1)).point);
+  await expect(laneSign(page, first!.id)).toHaveCount(0);
+  // Back, then onto the next audio lane: only that one shows it.
+  await drag.move((await laneSpot(page, first!.id, 2)).point);
+  await expect(laneSign(page, first!.id)).toBeVisible();
+  await drag.move((await laneSpot(page, second!.id, 2)).point);
+  await expect(laneSign(page, second!.id)).toBeVisible();
+  await expect(laneSign(page, first!.id)).toHaveCount(0);
+  // Given up. A drag of the DevTools protocol that is cancelled tells the page nothing, as a
+  // drag that ends without a dragleave would: what is left goes at the first key, or press.
+  await drag.cancel((await laneSpot(page, second!.id, 2)).point);
+  await page.keyboard.press('Shift');
+  await expect(laneSign(page, second!.id)).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect((await getProject(page)).audioAssets).toEqual([]);
+});
+
+test('in Zen mode a file dropped on an audio lane starts at the time under the pointer', async ({
+  page,
+}) => {
+  const tracks = await startWithAudioLanes(page);
+  const lane = tracks.find((track) => track.kind === 'audio')!;
+  // The first track, beside the ruler: the column of the narrow timeline holds it.
+  await page.getByTestId(`track-up-${lane.id}`).click();
+  await page.getByTestId(`track-up-${lane.id}`).click();
+  await expect.poll(async () => (await getProject(page)).tracks[0]!.id).toBe(lane.id);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.evaluate(() =>
+    (window as MfeWindow).__mfe!.usePreferences.getState().set({ zenMode: true }),
+  );
+  await expect(page.getByTestId('timeline-view')).toHaveAttribute('data-orientation', 'vertical');
+  // Time runs down the ruler; the lane is a column.
+  const ruler = await box(page.getByTestId('timeline-ruler'));
+  const column = await box(page.getByTestId(`track-lane-${lane.id}`));
+  const point = {
+    x: Math.round(column.x + column.width / 2),
+    y: Math.round(ruler.y + 1.25 * PX_PER_SECOND),
+  };
+  expect(await laneUnder(page, point)).toBe(`track-lane-${lane.id}`);
+  const drag = await desktopDrag(page, [AUDIO_MP3_PATH]);
+  await drag.enter(point);
+  await drag.move(point);
+  await expect(laneSign(page, lane.id)).toBeVisible();
+  const line = await box(page.getByTestId(`track-file-drop-start-${lane.id}`));
+  expect(Math.abs(line.y + line.height / 2 - point.y)).toBeLessThanOrEqual(1);
+  await drag.drop(point);
+  await expect.poll(async () => (await getProject(page)).audioClips.length).toBe(1);
+  const clip = (await getProject(page)).audioClips[0]!;
+  expect(clip.trackId).toBe(lane.id);
+  expect(clip.start).toBeCloseTo((point.y - ruler.y) / PX_PER_SECOND, 6);
 });
 
 test('a recording that comes in under a name in use is given another name, or left out', async ({
